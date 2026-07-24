@@ -17,8 +17,15 @@ Dashboard · Projects · Workflow · Prompt Library · Resources · Settings
 
 ## Documentation
 
-- **[Product Requirements Document (PRD)](docs/PRD.md)** — the authoritative
-  specification for the v1.0 release, written for engineering handoff.
+- **[Product Requirements Document (PRD)](docs/PRD.md)** — the frozen, authoritative
+  specification of *what* the v1.0 product is (scope source of truth).
+- **[UX & Implementation Specification](docs/UX-Spec.md)** — the design-to-engineering
+  handoff describing *how* it is built: sitemap, every screen, component library,
+  design system, user flows, local-storage architecture, and UX rules.
+
+> Note: the UX spec merges the standalone Prompt Library into the **Workflow** module
+> (5 top-level modules instead of 6) so prompts are contextual to the current stage.
+> This is a navigation change only — no PRD scope is added or removed.
 
 ## Tech constraints
 
