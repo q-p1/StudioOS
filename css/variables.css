@@ -1,0 +1,273 @@
+/* ==========================================================================
+   StudioOS — Design Tokens (CSS Custom Properties)
+   --------------------------------------------------------------------------
+   The single source of truth for the visual design system. Every color, type,
+   spacing, radius, shadow, motion, and layout value used anywhere in the app
+   MUST reference a token defined here. No component or utility may hard-code a
+   raw value (see docs/UX-Spec.md §3 and §8).
+
+   Structure:
+     :root                      → shared (theme-agnostic) tokens + LIGHT theme
+     @media (prefers-color-scheme: dark) → DARK theme when following the system
+     :root[data-theme="light"]  → explicit LIGHT override (wins over system)
+     :root[data-theme="dark"]   → explicit DARK override (wins over system)
+
+   Dark-mode policy (UX-Spec §3.11): System is the default; an explicit
+   data-theme attribute set by the app overrides the system preference.
+   ========================================================================== */
+
+:root {
+  /* ----------------------------------------------------------------------
+     Theme-agnostic tokens (identical in light & dark)
+     ---------------------------------------------------------------------- */
+
+  /* Typography — families */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial,
+    "Apple Color Emoji", "Segoe UI Emoji", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  /* Typography — scale (size / line-height). See UX-Spec §3.2. */
+  --font-size-display: 1.75rem; /* 28px */
+  --line-height-display: 2.125rem; /* 34px */
+  --font-size-h1: 1.375rem; /* 22px */
+  --line-height-h1: 1.75rem; /* 28px */
+  --font-size-h2: 1.125rem; /* 18px */
+  --line-height-h2: 1.5rem; /* 24px */
+  --font-size-h3: 0.9375rem; /* 15px */
+  --line-height-h3: 1.25rem; /* 20px */
+  --font-size-body: 0.875rem; /* 14px */
+  --line-height-body: 1.3125rem; /* 21px */
+  --font-size-small: 0.8125rem; /* 13px */
+  --line-height-small: 1.125rem; /* 18px */
+  --font-size-caption: 0.75rem; /* 12px */
+  --line-height-caption: 1rem; /* 16px */
+  --font-size-mono: 0.78125rem; /* 12.5px */
+
+  /* Typography — weights & tracking */
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --letter-spacing-tight: -0.02em;
+  --letter-spacing-snug: -0.01em;
+  --letter-spacing-normal: 0;
+  --letter-spacing-wide: 0.01em;
+
+  /* Reading measure for long-form text. */
+  --measure-body: 72ch;
+  --measure-reading: 760px;
+
+  /* Spacing scale — base unit 4px (UX-Spec §3.3). */
+  --space-0: 0;
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.25rem; /* 20px */
+  --space-6: 1.5rem; /* 24px */
+  --space-8: 2rem; /* 32px */
+  --space-10: 2.5rem; /* 40px */
+  --space-12: 3rem; /* 48px */
+  --space-16: 4rem; /* 64px */
+
+  /* Border radius (UX-Spec §3.4). */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Motion (UX-Spec §3.9). */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 240ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* ease-out */
+
+  /* Layout tokens (UX-Spec §3.7). */
+  --sidebar-width: 248px;
+  --sidebar-width-rail: 64px;
+  --header-height: 56px;
+  --content-max-width: 1200px;
+
+  /* Z-index scale — keeps stacking predictable across overlays. */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-sidebar: 200;
+  --z-dropdown: 300;
+  --z-toast: 400;
+  --z-modal: 500;
+  --z-palette: 600;
+
+  /* Focus ring (UX-Spec §3.10). */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* ----------------------------------------------------------------------
+     LIGHT theme (default)
+     ---------------------------------------------------------------------- */
+
+  /* Neutrals */
+  --color-bg: #ffffff;
+  --color-bg-subtle: #fafafa;
+  --color-bg-sunken: #f4f4f5;
+  --color-surface: #ffffff;
+  --color-border: #eaeaec;
+  --color-border-strong: #d4d4d8;
+
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #a1a1aa;
+  --color-text-disabled: #c4c4c8;
+
+  /* Accent (iris/violet) */
+  --color-accent: #5b5bd6;
+  --color-accent-hover: #5050c4;
+  --color-accent-active: #4646b0;
+  --color-accent-subtle: #eeeefb;
+  --color-accent-text: #ffffff;
+
+  /* Semantic */
+  --color-success: #1a7f52;
+  --color-success-bg: #e7f6ee;
+  --color-warning: #b45309;
+  --color-warning-bg: #fdf3e7;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fdecec;
+  --color-info: var(--color-accent);
+  --color-info-bg: var(--color-accent-subtle);
+
+  /* Elevation (UX-Spec §3.5). */
+  --shadow-0: none;
+  --shadow-1: 0 1px 2px rgba(24, 24, 27, 0.06);
+  --shadow-2: 0 4px 12px rgba(24, 24, 27, 0.08);
+  --shadow-3: 0 12px 32px rgba(24, 24, 27, 0.14);
+
+  /* Focus ring color */
+  --color-focus-ring: var(--color-accent);
+
+  /* Text-selection color */
+  --color-selection-bg: var(--color-accent-subtle);
+
+  /* Workflow stage identity colors (UX-Spec §3.1). Accents only — never the
+     sole carrier of meaning; always pair with the stage label. */
+  --color-stage-1: #8b8b98; /* Inquiry   */
+  --color-stage-2: #5b7cd6; /* Discovery */
+  --color-stage-3: #5bb0d6; /* Booking   */
+  --color-stage-4: #5bc0a8; /* Planning  */
+  --color-stage-5: #6fb85b; /* Session   */
+  --color-stage-6: #c9a23f; /* Editing   */
+  --color-stage-7: #d6845b; /* Delivery  */
+  --color-stage-8: #b05bd6; /* Follow-up */
+}
+
+/* --------------------------------------------------------------------------
+   DARK theme — applied when the user's system prefers dark AND the app has
+   NOT forced light (`:root:not([data-theme="light"])`).
+   -------------------------------------------------------------------------- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-bg: #0f0f11;
+    --color-bg-subtle: #151517;
+    --color-bg-sunken: #1b1b1f;
+    --color-surface: #1a1a1d;
+    --color-border: #28282d;
+    --color-border-strong: #3a3a41;
+
+    --color-text-primary: #ededef;
+    --color-text-secondary: #a1a1aa;
+    --color-text-tertiary: #71717a;
+    --color-text-disabled: #52525b;
+
+    --color-accent: #7c7cf0;
+    --color-accent-hover: #8e8ef5;
+    --color-accent-active: #6e6ade;
+    --color-accent-subtle: #20202e;
+    --color-accent-text: #ffffff;
+
+    --color-success: #4ade80;
+    --color-success-bg: #12241a;
+    --color-warning: #fbbf24;
+    --color-warning-bg: #2a2010;
+    --color-danger: #f87171;
+    --color-danger-bg: #2a1414;
+
+    /* Softer shadows; edges are defined by borders in dark mode. */
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
+    --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+    --color-selection-bg: #2c2c40;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Explicit theme overrides set by the app via data-theme. These win over the
+   system preference (Settings → Appearance: System | Light | Dark).
+   The LIGHT override simply re-declares the light palette so that forcing
+   light works even when the system prefers dark.
+   -------------------------------------------------------------------------- */
+:root[data-theme="light"] {
+  --color-bg: #ffffff;
+  --color-bg-subtle: #fafafa;
+  --color-bg-sunken: #f4f4f5;
+  --color-surface: #ffffff;
+  --color-border: #eaeaec;
+  --color-border-strong: #d4d4d8;
+
+  --color-text-primary: #18181b;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #a1a1aa;
+  --color-text-disabled: #c4c4c8;
+
+  --color-accent: #5b5bd6;
+  --color-accent-hover: #5050c4;
+  --color-accent-active: #4646b0;
+  --color-accent-subtle: #eeeefb;
+  --color-accent-text: #ffffff;
+
+  --color-success: #1a7f52;
+  --color-success-bg: #e7f6ee;
+  --color-warning: #b45309;
+  --color-warning-bg: #fdf3e7;
+  --color-danger: #dc2626;
+  --color-danger-bg: #fdecec;
+
+  --shadow-1: 0 1px 2px rgba(24, 24, 27, 0.06);
+  --shadow-2: 0 4px 12px rgba(24, 24, 27, 0.08);
+  --shadow-3: 0 12px 32px rgba(24, 24, 27, 0.14);
+
+  --color-selection-bg: #eeeefb;
+}
+
+:root[data-theme="dark"] {
+  --color-bg: #0f0f11;
+  --color-bg-subtle: #151517;
+  --color-bg-sunken: #1b1b1f;
+  --color-surface: #1a1a1d;
+  --color-border: #28282d;
+  --color-border-strong: #3a3a41;
+
+  --color-text-primary: #ededef;
+  --color-text-secondary: #a1a1aa;
+  --color-text-tertiary: #71717a;
+  --color-text-disabled: #52525b;
+
+  --color-accent: #7c7cf0;
+  --color-accent-hover: #8e8ef5;
+  --color-accent-active: #6e6ade;
+  --color-accent-subtle: #20202e;
+  --color-accent-text: #ffffff;
+
+  --color-success: #4ade80;
+  --color-success-bg: #12241a;
+  --color-warning: #fbbf24;
+  --color-warning-bg: #2a2010;
+  --color-danger: #f87171;
+  --color-danger-bg: #2a1414;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
+
+  --color-selection-bg: #2c2c40;
+}

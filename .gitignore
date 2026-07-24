@@ -1,0 +1,33 @@
+# StudioOS — version control ignore rules
+#
+# StudioOS has NO build step and NO package manager, so there are no build
+# artifacts or dependency folders to ignore. These entries only keep OS- and
+# editor-generated cruft out of the repository.
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+.directory
+
+# Editors / IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+*.sublime-workspace
+
+# Logs / temp
+*.log
+*.tmp
+
+# Guard against accidental tooling being introduced (this project is dependency-free)
+node_modules/

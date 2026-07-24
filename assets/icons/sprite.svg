@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  StudioOS icon sprite — ARCHITECTURE SKELETON.
+
+  Icons are delivered as an inline SVG sprite bundled locally (no icon-font,
+  no CDN, no network request — per PRD FR-45). Each icon is a <symbol> with a
+  stable id, referenced elsewhere via <use href="assets/icons/sprite.svg#icon-name">.
+
+  Conventions (see docs/UX-Spec.md §3.6):
+    - 24x24 viewBox, single-weight line style, 1.5px stroke, round joins.
+    - Use `stroke="currentColor"` / `fill="none"` so icons inherit text color.
+
+  The two symbols below establish the pattern. The full v1.0 inventory
+  (home, folder, route, book, gear, search, plus, chevrons, check, star,
+  edit, trash, download, upload, reset, close, calendar, clock, copy, etc.)
+  is added in Phase 2 when the component library is built.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <!-- Brand lens mark -->
+  <symbol id="icon-aperture" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="3" />
+  </symbol>
+
+  <!-- Example UI glyph: search -->
+  <symbol id="icon-search" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="11" cy="11" r="7" />
+    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+  </symbol>
+
+  <!-- TODO(phase-2): populate the full icon inventory documented in UX-Spec §3.6. -->
+</svg>

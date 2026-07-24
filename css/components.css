@@ -1,0 +1,40 @@
+/* ==========================================================================
+   StudioOS — Component Styles
+   --------------------------------------------------------------------------
+   The component layer. Reusable component styles from the UX component library
+   (docs/UX-Spec.md §4) are implemented here, each built exclusively on the
+   design tokens in variables.css.
+
+   Phase 1 is architecture-only: no components are styled yet. The section map
+   below is the agreed table of contents so styles land in a consistent order
+   and reviewers know where each component belongs. Each section is filled in
+   during Phase 2 (design-system realization) and the relevant feature phases.
+
+   RULES for this layer:
+     - Use design tokens only — never hard-code colors, sizes, or spacing.
+     - One component per section; no page/screen-specific styles here.
+     - Every interactive component must define: default, hover, active,
+       disabled, and :focus-visible states (UX-Spec §4).
+
+   --------------------------------------------------------------------------
+   SECTION MAP (populated from Phase 2)
+   --------------------------------------------------------------------------
+   01. Buttons            — primary / secondary / ghost / danger / icon   (§4.4)
+   02. Inputs             — text / textarea / select / date               (§4.5)
+   03. Search             — inline search + command palette input         (§4.6)
+   04. Sidebar            — primary navigation                            (§4.1)
+   05. Header             — top bar / breadcrumb / actions                (§4.2)
+   06. Card               — base card + raised/selected variants          (§4.3)
+   07. Badges & Chips     — stage / status / type / category / favorite   (§4.9)
+   08. Tabs               — tablist / tab / tabpanel                      (§4.10)
+   09. Checklist          — task item + checkbox                          (§4.7)
+   10. Progress           — linear bar + stage stepper                    (§4.8, §4.16)
+   11. Prompt card        — contextual + library                          (§4.11)
+   12. Resource card                                                      (§4.12)
+   13. Toasts             — transient notifications                       (§4.13)
+   14. Modal              — form/content overlay                          (§4.14)
+   15. Dialog             — confirmation (alertdialog)                    (§4.15)
+   16. Menu / Dropdown / Tooltip / Empty-state                            (§4.16)
+   ========================================================================== */
+
+/* TODO(phase-2): implement sections 01–16 above using tokens from variables.css. */

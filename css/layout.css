@@ -1,0 +1,92 @@
+/* ==========================================================================
+   StudioOS — Layout Scaffolding
+   --------------------------------------------------------------------------
+   Structural scaffolding for the application frame ONLY. This layer defines the
+   root container and the overall grid regions (sidebar / header / main) that
+   future phases populate. It contains NO component styling, NO colors, and NO
+   sidebar/header/nav markup — just the skeleton those pieces will slot into
+   (see docs/UX-Spec.md §3.7 and §5.0).
+   ========================================================================== */
+
+/* Application root fills the viewport and hosts the shell + overlay layers. */
+#app {
+  min-height: 100vh;
+  min-height: 100svh; /* small-viewport unit where supported (mobile browser UI) */
+  isolation: isolate; /* establishes a stacking context for overlays (z-index scale) */
+}
+
+/* --------------------------------------------------------------------------
+   App shell grid — the frame that holds the sidebar, header, and main content.
+   Defined here as an empty skeleton so Phase 2 can drop components into named
+   grid areas without restructuring layout. No visible styling is applied yet.
+   -------------------------------------------------------------------------- */
+.app-shell {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  grid-template-rows: var(--header-height) 1fr;
+  grid-template-areas:
+    "sidebar header"
+    "sidebar main";
+}
+
+/* Named regions (markup added in Phase 2). */
+.app-shell__sidebar {
+  grid-area: sidebar;
+}
+
+.app-shell__header {
+  grid-area: header;
+}
+
+.app-shell__main {
+  grid-area: main;
+  min-width: 0; /* allow content to shrink instead of forcing overflow */
+  overflow: auto;
+}
+
+/* Centered content column used by module screens (UX-Spec §3.7). */
+.app-shell__content {
+  width: 100%;
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: var(--space-8);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive frame behavior (UX-Spec §3.8, §11).
+   Only the frame collapses here; component-level responsive rules live with
+   their components in later phases.
+   -------------------------------------------------------------------------- */
+
+/* Tablet: sidebar collapses to an icon rail. */
+@media (max-width: 1023px) {
+  .app-shell {
+    grid-template-columns: var(--sidebar-width-rail) 1fr;
+  }
+
+  .app-shell__content {
+    padding: var(--space-6);
+  }
+}
+
+/* Phone (best-effort): sidebar leaves the grid; it becomes an off-canvas drawer
+   toggled from the header (drawer behavior implemented in Phase 2). */
+@media (max-width: 767px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "header"
+      "main";
+  }
+
+  .app-shell__sidebar {
+    /* TODO(phase-2): off-canvas drawer + scrim; hidden by default on phone. */
+    display: none;
+  }
+
+  .app-shell__content {
+    padding: var(--space-4);
+  }
+}

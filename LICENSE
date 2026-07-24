@@ -1,0 +1,33 @@
+StudioOS — Proprietary Software License (PLACEHOLDER)
+
+Copyright (c) 2026 StudioOS. All rights reserved.
+
+This software, including its source code, design assets, and accompanying
+documentation (the "Software"), is proprietary and confidential. StudioOS is a
+commercial product distributed as a one-time purchase. It is not open-source
+software.
+
+Pending the final, legally reviewed End-User License Agreement (EULA), the
+following interim terms apply to anyone in possession of the Software:
+
+  1. The Software is licensed, not sold, for personal use by the purchaser.
+  2. You may not redistribute, resell, sublicense, publish, or make the
+     Software publicly available, in whole or in part.
+  3. You may not remove or alter any copyright, trademark, or proprietary
+     notice contained in the Software.
+  4. The Software is provided "AS IS", without warranty of any kind, express or
+     implied, including but not limited to the warranties of merchantability,
+     fitness for a particular purpose, and noninfringement. In no event shall
+     the authors or copyright holders be liable for any claim, damages, or
+     other liability arising from, out of, or in connection with the Software
+     or its use.
+
+-------------------------------------------------------------------------------
+NOTE FOR THE TEAM (remove before distribution):
+
+This file is a PLACEHOLDER. The final personal-use license / EULA is an open
+item in the PRD (see docs/PRD.md — Open Question OQ-13) and must be drafted and
+approved by the founder/legal before release. Do NOT treat the text above as a
+final or enforceable license. A permissive open-source license (e.g. MIT) is
+deliberately NOT used, because StudioOS is a commercial product.
+-------------------------------------------------------------------------------

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>StudioOS</title>
+    <meta
+      name="description"
+      content="StudioOS — an offline studio workspace for photographers, from inquiry to delivery."
+    />
+
+    <!-- Let native form controls and scrollbars follow the active theme. -->
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#5B5BD6" />
+
+    <!-- Favicon placeholder (self-contained SVG, no external request). -->
+    <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
+
+    <!--
+      Stylesheet layers, linked in cascade order (see css/style.css for the
+      layering contract). Explicit <link> tags are used instead of CSS @import
+      so every layer loads reliably under the file:// protocol.
+        1. reset       — normalize browser defaults
+        2. variables   — design tokens (colors, type, spacing, radius, shadows)
+        3. style       — global base element styles built on the tokens
+        4. layout      — application frame scaffolding
+        5. components  — reusable component styles (populated from Phase 2)
+        6. utilities   — single-purpose helpers (loaded last so they win)
+    -->
+    <link rel="stylesheet" href="css/reset.css" />
+    <link rel="stylesheet" href="css/variables.css" />
+    <link rel="stylesheet" href="css/style.css" />
+    <link rel="stylesheet" href="css/layout.css" />
+    <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/utilities.css" />
+  </head>
+
+  <body>
+    <!--
+      Application root. This is the ONLY structural element in the shell.
+      Every screen, panel, and overlay is rendered into (or portalled from)
+      this container by the UI layer in a later phase. No UI is built here yet.
+    -->
+    <div
+      id="app"
+      class="app"
+      role="application"
+      aria-label="StudioOS application"
+      data-app-state="loading"
+    ></div>
+
+    <!-- Graceful fallback: StudioOS is a client-side app and needs JavaScript. -->
+    <noscript>
+      <div class="noscript-fallback">
+        StudioOS runs entirely in your browser and needs JavaScript enabled.
+        Please turn on JavaScript, then reload this page.
+      </div>
+    </noscript>
+
+    <!--
+      Application scripts, loaded as classic (non-module) scripts in dependency
+      order. See README "Architecture" for why the namespaced module pattern is
+      used instead of ES modules (ES modules are blocked under file://).
+
+      Load order matters:
+        config    → constants → utils → seed-data → storage → router → ui → app
+    -->
+    <script src="js/config.js"></script>
+    <script src="js/constants.js"></script>
+    <script src="js/utils.js"></script>
+    <script src="data/seed-data.js"></script>
+    <script src="js/storage.js"></script>
+    <script src="js/router.js"></script>
+    <script src="js/ui.js"></script>
+    <!-- Feature modules (js/modules/*) are registered here from Phase 2 onward. -->
+    <script src="js/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,225 @@
+/* ==========================================================================
+   StudioOS — Utility Classes
+   --------------------------------------------------------------------------
+   Single-purpose, token-driven helper classes. Utilities are intentionally
+   generic (no component or page semantics) and are loaded LAST so they can
+   override component defaults when composing layouts. All values reference the
+   design tokens in variables.css (see docs/UX-Spec.md §3).
+
+   Naming convention: `u-<property>-<value>` to avoid clashing with component
+   class names.
+   ========================================================================== */
+
+/* --- Accessibility ------------------------------------------------------- */
+
+/* Visually hidden but available to assistive technology (skip links, labels). */
+.u-visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Display ------------------------------------------------------------- */
+
+.u-hidden {
+  display: none !important;
+}
+.u-block {
+  display: block;
+}
+.u-inline-block {
+  display: inline-block;
+}
+.u-flex {
+  display: flex;
+}
+.u-inline-flex {
+  display: inline-flex;
+}
+.u-grid {
+  display: grid;
+}
+
+/* --- Flex helpers -------------------------------------------------------- */
+
+.u-flex-col {
+  flex-direction: column;
+}
+.u-flex-wrap {
+  flex-wrap: wrap;
+}
+.u-items-start {
+  align-items: flex-start;
+}
+.u-items-center {
+  align-items: center;
+}
+.u-items-end {
+  align-items: flex-end;
+}
+.u-justify-start {
+  justify-content: flex-start;
+}
+.u-justify-center {
+  justify-content: center;
+}
+.u-justify-between {
+  justify-content: space-between;
+}
+.u-justify-end {
+  justify-content: flex-end;
+}
+.u-flex-1 {
+  flex: 1 1 0%;
+}
+
+/* --- Gap ----------------------------------------------------------------- */
+
+.u-gap-1 {
+  gap: var(--space-1);
+}
+.u-gap-2 {
+  gap: var(--space-2);
+}
+.u-gap-3 {
+  gap: var(--space-3);
+}
+.u-gap-4 {
+  gap: var(--space-4);
+}
+.u-gap-6 {
+  gap: var(--space-6);
+}
+.u-gap-8 {
+  gap: var(--space-8);
+}
+
+/* --- Margin -------------------------------------------------------------- */
+
+.u-m-0 {
+  margin: var(--space-0);
+}
+.u-mt-2 {
+  margin-top: var(--space-2);
+}
+.u-mt-4 {
+  margin-top: var(--space-4);
+}
+.u-mt-6 {
+  margin-top: var(--space-6);
+}
+.u-mt-8 {
+  margin-top: var(--space-8);
+}
+.u-mb-2 {
+  margin-bottom: var(--space-2);
+}
+.u-mb-4 {
+  margin-bottom: var(--space-4);
+}
+.u-mb-6 {
+  margin-bottom: var(--space-6);
+}
+.u-mx-auto {
+  margin-inline: auto;
+}
+
+/* --- Padding ------------------------------------------------------------- */
+
+.u-p-0 {
+  padding: var(--space-0);
+}
+.u-p-4 {
+  padding: var(--space-4);
+}
+.u-p-5 {
+  padding: var(--space-5);
+}
+.u-p-6 {
+  padding: var(--space-6);
+}
+.u-p-8 {
+  padding: var(--space-8);
+}
+
+/* --- Typography ---------------------------------------------------------- */
+
+.u-text-primary {
+  color: var(--color-text-primary);
+}
+.u-text-secondary {
+  color: var(--color-text-secondary);
+}
+.u-text-tertiary {
+  color: var(--color-text-tertiary);
+}
+.u-text-accent {
+  color: var(--color-accent);
+}
+.u-text-danger {
+  color: var(--color-danger);
+}
+.u-text-success {
+  color: var(--color-success);
+}
+
+.u-font-regular {
+  font-weight: var(--font-weight-regular);
+}
+.u-font-medium {
+  font-weight: var(--font-weight-medium);
+}
+.u-font-semibold {
+  font-weight: var(--font-weight-semibold);
+}
+
+.u-text-center {
+  text-align: center;
+}
+.u-text-left {
+  text-align: left;
+}
+.u-text-right {
+  text-align: right;
+}
+
+/* Truncate a single line with an ellipsis. */
+.u-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Constrain long-form text to a comfortable measure. */
+.u-measure {
+  max-width: var(--measure-body);
+}
+
+/* --- Positioning / misc -------------------------------------------------- */
+
+.u-relative {
+  position: relative;
+}
+.u-full-width {
+  width: 100%;
+}
+.u-full-height {
+  height: 100%;
+}
+.u-pointer {
+  cursor: pointer;
+}
+.u-no-select {
+  user-select: none;
+}
+
+/* Scroll a wide child (table, diagram, code) without breaking the page. */
+.u-scroll-x {
+  overflow-x: auto;
+}

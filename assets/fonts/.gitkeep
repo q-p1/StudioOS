@@ -1,0 +1,6 @@
+# Keeps the assets/fonts/ directory in version control.
+#
+# StudioOS defaults to the system UI font stack (zero payload, always offline).
+# If a bundled typeface (e.g. Inter) is adopted as a progressive enhancement,
+# its self-hosted font files belong here and must be @font-face'd locally — never
+# loaded from a CDN (PRD FR-45). No bundled fonts are shipped in Phase 1.

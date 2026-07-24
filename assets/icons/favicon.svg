@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  StudioOS favicon — PLACEHOLDER mark.
+  A simple lens motif in the brand accent color. Self-contained (no external
+  references) so it works offline and under the file:// protocol.
+  Replace with the final brand icon before release.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="StudioOS">
+  <rect width="32" height="32" rx="7" fill="#5B5BD6" />
+  <circle cx="16" cy="16" r="8" fill="none" stroke="#FFFFFF" stroke-width="2.4" />
+  <circle cx="16" cy="16" r="2.6" fill="#FFFFFF" />
+</svg>

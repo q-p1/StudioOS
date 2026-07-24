@@ -1,0 +1,5 @@
+# Keeps the assets/images/ directory in version control.
+#
+# Bundled raster/vector imagery (illustrations for empty states, onboarding art,
+# etc.) lives here. All images must be bundled locally — no external/CDN sources
+# — to preserve offline operation (PRD FR-45). None exist yet in Phase 1.

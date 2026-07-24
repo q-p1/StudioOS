@@ -1,0 +1,70 @@
+/* ==========================================================================
+   StudioOS — Base / Global Styles
+   --------------------------------------------------------------------------
+   Applies the design tokens to base HTML elements. This is the "base" layer of
+   the cascade — it styles the document and primitive elements only. It does NOT
+   style any page, screen, or component (those live in components.css and the
+   feature phases). See docs/UX-Spec.md §3.
+
+   Cascade order (see index.html):
+     reset → variables → [style] → layout → components → utilities
+   ========================================================================== */
+
+html {
+  /* Anchor the rem scale at 16px; tokens are expressed relative to this. */
+  font-size: 100%;
+  /* Follow the active theme for native UI (scrollbars, form controls). */
+  color-scheme: light dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-primary);
+  background-color: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Consistent, on-brand text selection. */
+::selection {
+  background-color: var(--color-selection-bg);
+}
+
+/* Global keyboard focus treatment (UX-Spec §3.10). Components may refine the
+   radius, but the ring color/width/offset stay consistent everywhere. Focus is
+   only shown for keyboard interaction, never removed without a replacement. */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Remove focus ring for pointer users while preserving it for keyboards. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* Links inherit the accent by default; specific contexts can override. */
+a {
+  color: var(--color-accent);
+}
+
+/* The [hidden] attribute always wins over display utilities. */
+[hidden] {
+  display: none !important;
+}
+
+/* Fallback shown only when JavaScript is disabled (see index.html <noscript>). */
+.noscript-fallback {
+  max-width: var(--measure-reading);
+  margin: var(--space-16) auto;
+  padding: var(--space-6);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  text-align: center;
+}

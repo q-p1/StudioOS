@@ -1,0 +1,105 @@
+/* ==========================================================================
+   StudioOS — CSS Reset
+   --------------------------------------------------------------------------
+   A small, modern reset that normalizes browser defaults so components start
+   from a predictable baseline. It intentionally contains NO product styling,
+   NO colors, and NO component rules — only neutral normalization.
+   Load order: FIRST (before variables and all other layers).
+   ========================================================================== */
+
+/* Use border-box everywhere so padding/border never inflate declared sizes. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Remove default margins; spacing is applied intentionally via tokens/utilities. */
+* {
+  margin: 0;
+}
+
+/* Full-height chain so the app frame can fill the viewport. */
+html,
+body {
+  height: 100%;
+}
+
+body {
+  /* Prevent iOS text-size auto-inflation; typography is controlled by tokens. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  line-height: 1.5;
+}
+
+/* Media elements behave predictably in layouts. */
+img,
+picture,
+video,
+canvas,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* Form controls should inherit typography rather than use UA fonts. */
+input,
+button,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+/* Avoid hard wraps that overflow small containers. */
+p,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  overflow-wrap: break-word;
+}
+
+/* Headings inherit weight/size from tokens rather than UA defaults. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+/* Lists used for navigation/menus are reset; content lists can opt back in. */
+ul[role="list"],
+ol[role="list"] {
+  list-style: none;
+  padding: 0;
+}
+
+/* Links inherit color by default; the base layer defines link styling. */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Remove the built-in table spacing. */
+table {
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+/* Respect users who prefer reduced motion (global safety net; components refine). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
