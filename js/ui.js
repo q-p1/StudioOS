@@ -29,10 +29,14 @@
    * Placeholder page definitions for the shell. The navigation and the main
    * content area are both generated from this single list (one source of truth).
    *
+   * Each page carries a clean heading (`title` + short `subtitle`) and a
+   * realistic empty-state (`emptyTitle` + `emptyText`, and an optional disabled
+   * `action`) so the shell reads like a real application rather than a mockup.
+   *
    * NOTE: per the Phase 2 brief the shell ships four modules — Dashboard,
    * Projects, Workflow, Settings. `Resources` (present in the UX spec §2 and in
-   * StudioOS.constants.ROUTES) is intentionally omitted here; see the Phase 2
-   * summary "to review" note.
+   * StudioOS.constants.ROUTES) is intentionally omitted here; see the summary
+   * "to review" note.
    */
   const PAGES = [
     {
@@ -40,23 +44,22 @@
       label: 'Dashboard',
       icon: 'dashboard',
       title: 'Dashboard',
-      subtitle: 'See where every project stands and what needs your attention today.',
-      purpose:
-        'The Dashboard gives you an at-a-glance overview of your studio — active ' +
-        'projects, upcoming key dates, and anything that needs action.',
-      placeholder: 'Your dashboard overview will appear here.',
-      action: 'New project',
+      subtitle: 'A calm overview of everything that needs your attention.',
+      emptyTitle: 'Nothing needs your attention yet',
+      emptyText:
+        'Once you add projects, your upcoming shoots and to-dos will gather here.',
+      action: null,
     },
     {
       id: 'projects',
       label: 'Projects',
       icon: 'projects',
       title: 'Projects',
-      subtitle: 'Create, find, and manage client projects from inquiry to follow-up.',
-      purpose:
-        'Projects is the home for every client engagement — the details, current ' +
-        'stage, and history of each job in one place.',
-      placeholder: 'Your project list will appear here.',
+      subtitle: 'Every client project, from first inquiry to final delivery.',
+      emptyTitle: 'No projects yet',
+      emptyText:
+        'Create your first client project, or explore the sample project to see ' +
+        'how StudioOS works.',
       action: 'New project',
     },
     {
@@ -64,11 +67,11 @@
       label: 'Workflow',
       icon: 'workflow',
       title: 'Workflow',
-      subtitle: 'Move projects through your eight-stage pipeline with prompts on hand.',
-      purpose:
-        'Workflow defines your guided pipeline and holds your reusable prompt ' +
-        'templates, surfaced in context as you work each stage.',
-      placeholder: 'Your pipeline and prompt library will appear here.',
+      subtitle: 'Your eight-stage pipeline and reusable prompts, always in context.',
+      emptyTitle: 'No prompts yet',
+      emptyText:
+        'Save the emails, questionnaires, and posing cues you reuse — they’ll be ' +
+        'one click away in every project.',
       action: 'New prompt',
     },
     {
@@ -76,21 +79,23 @@
       label: 'Settings',
       icon: 'settings',
       title: 'Settings',
-      subtitle: 'Personalize your studio, choose your theme, and manage your data.',
-      purpose:
-        'Settings is where you set up your studio profile, switch appearance, and ' +
-        'back up, restore, or reset your data.',
-      placeholder: 'Your settings will appear here.',
+      subtitle: 'Personalize your studio and manage your data.',
+      emptyTitle: 'Make StudioOS yours',
+      emptyText:
+        'Add your studio details, switch between light and dark, and back up or ' +
+        'restore your data — all offline, on your device.',
       action: null,
     },
   ];
 
   const DEFAULT_PAGE = 'dashboard';
 
+  /** Shared microcopy for disabled placeholder actions. */
+  const DISABLED_HINT = 'Available in an upcoming release';
+
   // Cached element references (populated on mount).
   let navItems = [];
   let pageEls = [];
-  let headerTitleEl = null;
   let breadcrumbCurrentEl = null;
   let currentPageId = null;
 
@@ -98,14 +103,25 @@
   /* Markup builders (pure functions returning HTML strings)                 */
   /* ----------------------------------------------------------------------- */
 
-  /** Disabled placeholder primary action (no behavior — see Phase 2 scope). */
-  function actionButton(label) {
+  /** Empty-state block for a page (icon + headline + copy + optional action). */
+  function emptyState(p) {
+    const action = p.action
+      ? '<div class="empty-state__action">' +
+        '<button class="btn" type="button" disabled aria-disabled="true">' +
+        `<span class="btn__icon">${icons.get('plus', { size: 16 })}</span>` +
+        `<span>${p.action}</span>` +
+        '</button>' +
+        `<span class="empty-state__hint">${DISABLED_HINT}</span>` +
+        '</div>'
+      : '';
+
     return (
-      '<button class="btn btn--primary" type="button" disabled aria-disabled="true" ' +
-      'title="Available in a later phase">' +
-      `<span class="btn__icon">${icons.get('plus', { size: 16 })}</span>` +
-      `<span>${label}</span>` +
-      '</button>'
+      '<div class="empty-state">' +
+      `<span class="empty-state__icon">${icons.get(p.icon, { size: 24 })}</span>` +
+      `<h2 class="empty-state__title">${p.emptyTitle}</h2>` +
+      `<p class="empty-state__text">${p.emptyText}</p>` +
+      action +
+      '</div>'
     );
   }
 
@@ -114,7 +130,7 @@
       (p) =>
         '<li>' +
         `<button class="nav__item" type="button" data-nav="${p.id}" title="${p.label}">` +
-        `<span class="nav__icon">${icons.get(p.icon, { size: 20 })}</span>` +
+        `<span class="nav__icon">${icons.get(p.icon, { size: 22 })}</span>` +
         `<span class="nav__label">${p.label}</span>` +
         '</button>' +
         '</li>'
@@ -137,21 +153,20 @@
   function buildHeader() {
     return (
       '<header class="app-shell__header header">' +
-      '<div class="header__left">' +
+      // Left: breadcrumb only — the page title lives in the content heading, so
+      // it is not repeated here (kept as lightweight context that persists as
+      // the content scrolls).
       '<nav class="breadcrumb" aria-label="Breadcrumb">' +
       `<span class="breadcrumb__root">${config.appName}</span>` +
       '<span class="breadcrumb__sep" aria-hidden="true">/</span>' +
       '<span class="breadcrumb__current" data-breadcrumb-current></span>' +
       '</nav>' +
-      '<span class="header__title" data-header-title></span>' +
-      '</div>' +
       '<div class="header__right">' +
-      // Search — placeholder, disabled (UX-Spec §4.6 / Phase 2 brief).
-      '<div class="search" title="Search — available in a later phase">' +
+      // Search — disabled placeholder, styled to read as inert (not clickable).
+      '<div class="search is-disabled" title="Search will be available soon">' +
       `<span class="search__icon">${icons.get('search', { size: 16 })}</span>` +
-      '<input class="search__input" type="text" placeholder="Search…" disabled ' +
+      '<input class="search__input" type="text" placeholder="Search" disabled ' +
       'aria-label="Search (coming soon)" />' +
-      '<kbd class="search__hint">⌘K</kbd>' +
       '</div>' +
       // Theme toggle — placeholder (no functionality in Phase 2).
       '<button class="icon-btn" type="button" aria-label="Toggle theme (coming soon)" ' +
@@ -164,23 +179,17 @@
     );
   }
 
-  /** The reusable page container (UX-Spec §5: title, subtitle, actions, body). */
+  /** The reusable page container: clean heading + body (UX-Spec §5). */
   function buildPage(p) {
     const hiddenAttr = p.id === DEFAULT_PAGE ? '' : ' hidden';
     return (
       `<section class="page" data-page="${p.id}" role="region" ` +
       `aria-labelledby="page-${p.id}-title"${hiddenAttr}>` +
       '<div class="page__header">' +
-      '<div class="page__heading">' +
       `<h1 class="page__title" id="page-${p.id}-title">${p.title}</h1>` +
       `<p class="page__subtitle">${p.subtitle}</p>` +
       '</div>' +
-      `<div class="page__actions">${p.action ? actionButton(p.action) : ''}</div>` +
-      '</div>' +
-      '<div class="page__body">' +
-      `<p class="page__lead">${p.purpose}</p>` +
-      `<div class="page__placeholder">${p.placeholder}</div>` +
-      '</div>' +
+      `<div class="page__body">${emptyState(p)}</div>` +
       '</section>'
     );
   }
@@ -209,7 +218,7 @@
   /* ----------------------------------------------------------------------- */
 
   /**
-   * Show one placeholder page and reflect it in the nav + header. Purely
+   * Show one placeholder page and reflect it in the nav + breadcrumb. Purely
    * presentational: no URL, no history, no persistence.
    * @param {string} pageId
    */
@@ -232,13 +241,12 @@
       el.hidden = el.dataset.page !== pageId;
     });
 
-    if (headerTitleEl) headerTitleEl.textContent = page.title;
     if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = page.label;
 
     currentPageId = pageId;
   }
 
-  function wireNav(root) {
+  function wireNav() {
     navItems.forEach((btn) => {
       btn.addEventListener('click', () => setActiveView(btn.dataset.nav));
     });
@@ -261,10 +269,9 @@
 
     navItems = utils.qsa('[data-nav]', root);
     pageEls = utils.qsa('[data-page]', root);
-    headerTitleEl = utils.qs('[data-header-title]', root);
     breadcrumbCurrentEl = utils.qs('[data-breadcrumb-current]', root);
 
-    wireNav(root);
+    wireNav();
     setActiveView(DEFAULT_PAGE);
   }
 

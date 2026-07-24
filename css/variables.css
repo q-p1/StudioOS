@@ -84,10 +84,12 @@
   --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* ease-out */
 
   /* Layout tokens (UX-Spec §3.7). */
-  --sidebar-width: 248px;
+  --sidebar-width: 256px;
   --sidebar-width-rail: 64px;
   --header-height: 56px;
-  --content-max-width: 1200px;
+  /* Comfortable reading width on large monitors — keeps content from stretching
+     edge-to-edge while preserving generous whitespace. */
+  --content-max-width: 1120px;
 
   /* Z-index scale — keeps stacking predictable across overlays. */
   --z-base: 0;
