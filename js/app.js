@@ -58,18 +58,22 @@
       );
     }
 
-    // --- Steps 2–6: wired in later phases -----------------------------------
-    // The calls below are intentionally commented out: their layers are
-    // interface-only in Phase 1 and would throw "not implemented". They document
-    // the exact composition order for the engineer picking up Phase 2+.
+    // --- Step 4: build the application shell (Phase 2) ----------------------
+    // The UI layer constructs the persistent sidebar/header/main frame into the
+    // root. No data, routing, or feature logic is involved yet.
+    StudioOS.ui.mount(root);
+
+    // --- Remaining steps: wired in later phases -----------------------------
+    // The calls below stay documented (not invoked) because their layers are
+    // still interface-only and would throw "not implemented". They record the
+    // composition order for the engineer picking up Phase 3+.
     //
-    // TODO(phase-2): StudioOS.ui.setTheme(<persisted-or-preferred-theme>);
+    // TODO(phase-9): StudioOS.ui.setTheme(<persisted-or-preferred-theme>);
     // TODO(phase-3): const data = StudioOS.storage.isAvailable()
     //                  ? (StudioOS.storage.read() || seedFirstRun())
     //                  : seedFirstRun();   // deepClone(StudioOS.seedData)
-    // TODO(phase-2): StudioOS.ui.mount(root);
     // TODO(phase-4): registerModuleRoutes(); StudioOS.router.start();
-    // TODO(phase-2/3): emit EVENTS.APP_READY; show onboarding on first run.
+    // TODO(phase-3): emit EVENTS.APP_READY; show onboarding on first run.
   }
 
   StudioOS.app = { init };

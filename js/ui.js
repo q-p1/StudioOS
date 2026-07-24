@@ -1,95 +1,316 @@
 /**
- * StudioOS — UI Layer (interface / architecture)
+ * StudioOS — UI Layer
  * ============================================================================
- * The rendering and overlay layer: it owns mounting the app shell and hosting
- * cross-cutting UI surfaces (toasts, modals, dialogs). Feature modules render
- * their screens into the region this layer exposes. Phase 1 defines the
- * CONTRACT only; DOM construction and rendering land from Phase 2 onward.
+ * The rendering and overlay layer. It owns *how* things are shown: it builds
+ * the persistent application shell (sidebar + header + main) and, in later
+ * phases, hosts cross-cutting surfaces (toasts, modals, dialogs) and delegates
+ * screen rendering to feature modules.
  *
- * SCOPE BOUNDARY:
- *   - ui.js owns *how* things are shown (mount points, overlay hosts, toast
- *     queue) — not *what* each screen contains. Screen markup belongs to the
- *     feature modules in js/modules/ (see js/modules/README.md).
- *   - No screen, sidebar, header, card, or button is built in Phase 1.
+ * PHASE 2 SCOPE (this file):
+ *   - `mount()` builds the complete, polished application SHELL.
+ *   - A lightweight, PRESENTATIONAL view switcher lets the four placeholder
+ *     pages be shown with a subtle transition. This is NOT routing: there is no
+ *     URL/hash, no history, and no storage. Real routing (router.js + `render`)
+ *     arrives in Phase 4 and will replace `setActiveView()`.
  *
- * Public API (exports): StudioOS.ui
- *   - mount(rootEl)              → void   (build the app shell into #app)
- *   - render(routeId, params)    → void   (swap the main content for a route)
- *   - showToast(options)         → void   (transient notification, UX-Spec §4.13)
- *   - showModal(options)         → void   (form/content overlay, §4.14)
- *   - showDialog(options)        → Promise<boolean>  (confirm, §4.15)
- *   - setTheme(mode)             → void   (apply data-theme, §3.11)
+ * Still interface-only (implemented in later phases): render, showToast,
+ * showModal, showDialog, setTheme.
  *
- * @see docs/UX-Spec.md §4 (Component Library), §5.0 (Application Shell)
+ * Public API (exports): StudioOS.ui — see method docs below.
+ *
+ * @see docs/UX-Spec.md §5.0 (Application Shell), §4.1 (Sidebar), §4.2 (Header)
  */
 (function (StudioOS) {
   'use strict';
 
-  const NOT_IMPLEMENTED = (method) =>
-    new Error(`StudioOS.ui.${method}() is not implemented yet (Phase 2+).`);
+  const { config, utils, icons } = StudioOS;
 
   /**
-   * Build the persistent application shell (sidebar + header + main region +
-   * overlay hosts) into the given root element.
-   * @param {HTMLElement} _rootEl — the #app container.
-   * @returns {void}
-   * @todo Phase 2: construct the shell frame and overlay hosts.
+   * Placeholder page definitions for the shell. The navigation and the main
+   * content area are both generated from this single list (one source of truth).
+   *
+   * NOTE: per the Phase 2 brief the shell ships four modules — Dashboard,
+   * Projects, Workflow, Settings. `Resources` (present in the UX spec §2 and in
+   * StudioOS.constants.ROUTES) is intentionally omitted here; see the Phase 2
+   * summary "to review" note.
    */
-  function mount(_rootEl) {
-    throw NOT_IMPLEMENTED('mount');
+  const PAGES = [
+    {
+      id: 'dashboard',
+      label: 'Dashboard',
+      icon: 'dashboard',
+      title: 'Dashboard',
+      subtitle: 'See where every project stands and what needs your attention today.',
+      purpose:
+        'The Dashboard gives you an at-a-glance overview of your studio — active ' +
+        'projects, upcoming key dates, and anything that needs action.',
+      placeholder: 'Your dashboard overview will appear here.',
+      action: 'New project',
+    },
+    {
+      id: 'projects',
+      label: 'Projects',
+      icon: 'projects',
+      title: 'Projects',
+      subtitle: 'Create, find, and manage client projects from inquiry to follow-up.',
+      purpose:
+        'Projects is the home for every client engagement — the details, current ' +
+        'stage, and history of each job in one place.',
+      placeholder: 'Your project list will appear here.',
+      action: 'New project',
+    },
+    {
+      id: 'workflow',
+      label: 'Workflow',
+      icon: 'workflow',
+      title: 'Workflow',
+      subtitle: 'Move projects through your eight-stage pipeline with prompts on hand.',
+      purpose:
+        'Workflow defines your guided pipeline and holds your reusable prompt ' +
+        'templates, surfaced in context as you work each stage.',
+      placeholder: 'Your pipeline and prompt library will appear here.',
+      action: 'New prompt',
+    },
+    {
+      id: 'settings',
+      label: 'Settings',
+      icon: 'settings',
+      title: 'Settings',
+      subtitle: 'Personalize your studio, choose your theme, and manage your data.',
+      purpose:
+        'Settings is where you set up your studio profile, switch appearance, and ' +
+        'back up, restore, or reset your data.',
+      placeholder: 'Your settings will appear here.',
+      action: null,
+    },
+  ];
+
+  const DEFAULT_PAGE = 'dashboard';
+
+  // Cached element references (populated on mount).
+  let navItems = [];
+  let pageEls = [];
+  let headerTitleEl = null;
+  let breadcrumbCurrentEl = null;
+  let currentPageId = null;
+
+  /* ----------------------------------------------------------------------- */
+  /* Markup builders (pure functions returning HTML strings)                 */
+  /* ----------------------------------------------------------------------- */
+
+  /** Disabled placeholder primary action (no behavior — see Phase 2 scope). */
+  function actionButton(label) {
+    return (
+      '<button class="btn btn--primary" type="button" disabled aria-disabled="true" ' +
+      'title="Available in a later phase">' +
+      `<span class="btn__icon">${icons.get('plus', { size: 16 })}</span>` +
+      `<span>${label}</span>` +
+      '</button>'
+    );
   }
+
+  function buildSidebar() {
+    const navItemsMarkup = PAGES.map(
+      (p) =>
+        '<li>' +
+        `<button class="nav__item" type="button" data-nav="${p.id}" title="${p.label}">` +
+        `<span class="nav__icon">${icons.get(p.icon, { size: 20 })}</span>` +
+        `<span class="nav__label">${p.label}</span>` +
+        '</button>' +
+        '</li>'
+    ).join('');
+
+    return (
+      '<div class="app-shell__sidebar sidebar">' +
+      '<div class="brand">' +
+      `<span class="brand__logo">${icons.get('aperture', { size: 24 })}</span>` +
+      `<span class="brand__name">${config.appName}</span>` +
+      '</div>' +
+      '<nav class="nav" aria-label="Primary">' +
+      `<ul class="nav__list" role="list">${navItemsMarkup}</ul>` +
+      '</nav>' +
+      `<div class="sidebar__footer">${config.appName} v${config.version}</div>` +
+      '</div>'
+    );
+  }
+
+  function buildHeader() {
+    return (
+      '<header class="app-shell__header header">' +
+      '<div class="header__left">' +
+      '<nav class="breadcrumb" aria-label="Breadcrumb">' +
+      `<span class="breadcrumb__root">${config.appName}</span>` +
+      '<span class="breadcrumb__sep" aria-hidden="true">/</span>' +
+      '<span class="breadcrumb__current" data-breadcrumb-current></span>' +
+      '</nav>' +
+      '<span class="header__title" data-header-title></span>' +
+      '</div>' +
+      '<div class="header__right">' +
+      // Search — placeholder, disabled (UX-Spec §4.6 / Phase 2 brief).
+      '<div class="search" title="Search — available in a later phase">' +
+      `<span class="search__icon">${icons.get('search', { size: 16 })}</span>` +
+      '<input class="search__input" type="text" placeholder="Search…" disabled ' +
+      'aria-label="Search (coming soon)" />' +
+      '<kbd class="search__hint">⌘K</kbd>' +
+      '</div>' +
+      // Theme toggle — placeholder (no functionality in Phase 2).
+      '<button class="icon-btn" type="button" aria-label="Toggle theme (coming soon)" ' +
+      `title="Theme">${icons.get('moon', { size: 20 })}</button>` +
+      // Help — placeholder (no functionality in Phase 2).
+      '<button class="icon-btn" type="button" aria-label="Help (coming soon)" ' +
+      `title="Help">${icons.get('help', { size: 20 })}</button>` +
+      '</div>' +
+      '</header>'
+    );
+  }
+
+  /** The reusable page container (UX-Spec §5: title, subtitle, actions, body). */
+  function buildPage(p) {
+    const hiddenAttr = p.id === DEFAULT_PAGE ? '' : ' hidden';
+    return (
+      `<section class="page" data-page="${p.id}" role="region" ` +
+      `aria-labelledby="page-${p.id}-title"${hiddenAttr}>` +
+      '<div class="page__header">' +
+      '<div class="page__heading">' +
+      `<h1 class="page__title" id="page-${p.id}-title">${p.title}</h1>` +
+      `<p class="page__subtitle">${p.subtitle}</p>` +
+      '</div>' +
+      `<div class="page__actions">${p.action ? actionButton(p.action) : ''}</div>` +
+      '</div>' +
+      '<div class="page__body">' +
+      `<p class="page__lead">${p.purpose}</p>` +
+      `<div class="page__placeholder">${p.placeholder}</div>` +
+      '</div>' +
+      '</section>'
+    );
+  }
+
+  function buildMain() {
+    return (
+      '<main class="app-shell__main" id="main" tabindex="-1">' +
+      `<div class="app-shell__content">${PAGES.map(buildPage).join('')}</div>` +
+      '</main>'
+    );
+  }
+
+  function buildShell() {
+    return (
+      '<a class="skip-link" href="#main">Skip to main content</a>' +
+      '<div class="app-shell">' +
+      buildSidebar() +
+      buildHeader() +
+      buildMain() +
+      '</div>'
+    );
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Presentational view switching (NOT routing — replaced in Phase 4)       */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * Show one placeholder page and reflect it in the nav + header. Purely
+   * presentational: no URL, no history, no persistence.
+   * @param {string} pageId
+   */
+  function setActiveView(pageId) {
+    if (pageId === currentPageId) return;
+    const page = PAGES.find((p) => p.id === pageId);
+    if (!page) return;
+
+    navItems.forEach((btn) => {
+      const isActive = btn.dataset.nav === pageId;
+      btn.classList.toggle('is-active', isActive);
+      if (isActive) {
+        btn.setAttribute('aria-current', 'page');
+      } else {
+        btn.removeAttribute('aria-current');
+      }
+    });
+
+    pageEls.forEach((el) => {
+      el.hidden = el.dataset.page !== pageId;
+    });
+
+    if (headerTitleEl) headerTitleEl.textContent = page.title;
+    if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = page.label;
+
+    currentPageId = pageId;
+  }
+
+  function wireNav(root) {
+    navItems.forEach((btn) => {
+      btn.addEventListener('click', () => setActiveView(btn.dataset.nav));
+    });
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Public API                                                              */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * Build the persistent application shell into the given root element and
+   * activate the default view.
+   * @param {HTMLElement} root — the #app container.
+   * @returns {void}
+   */
+  function mount(root) {
+    if (!root) return;
+
+    root.innerHTML = buildShell();
+
+    navItems = utils.qsa('[data-nav]', root);
+    pageEls = utils.qsa('[data-page]', root);
+    headerTitleEl = utils.qs('[data-header-title]', root);
+    breadcrumbCurrentEl = utils.qs('[data-breadcrumb-current]', root);
+
+    wireNav(root);
+    setActiveView(DEFAULT_PAGE);
+  }
+
+  const NOT_IMPLEMENTED = (method, phase) =>
+    new Error(`StudioOS.ui.${method}() is not implemented yet (Phase ${phase}).`);
 
   /**
    * Render the screen for a route into the main content region.
-   * @param {string} _routeId
-   * @param {Object} [_params]
-   * @returns {void}
-   * @todo Phase 4+: delegate to the registered module renderer.
+   * @todo Phase 4+: delegate to the registered module renderer; this replaces
+   *       the presentational `setActiveView` used by the Phase 2 shell.
    */
   function render(_routeId, _params) {
-    throw NOT_IMPLEMENTED('render');
+    throw NOT_IMPLEMENTED('render', '4+');
   }
 
   /**
-   * Queue a transient toast notification.
-   * @param {Object} _options — { message, variant?, action?, duration? }
-   * @returns {void}
-   * @todo Phase 2: implement the toast host + queue (max 3, a11y live region).
+   * Queue a transient toast notification (UX-Spec §4.13).
+   * @todo Phase 3: implement the toast host + queue + a11y live region.
    */
   function showToast(_options) {
-    throw NOT_IMPLEMENTED('showToast');
+    throw NOT_IMPLEMENTED('showToast', '3');
   }
 
   /**
-   * Open a modal overlay (focus-trapped, Esc-to-close).
-   * @param {Object} _options — { title, content, actions }
-   * @returns {void}
-   * @todo Phase 2: implement modal host with focus trap + return-focus.
+   * Open a modal overlay (UX-Spec §4.14).
+   * @todo Phase 5: implement modal host with focus trap + return-focus.
    */
   function showModal(_options) {
-    throw NOT_IMPLEMENTED('showModal');
+    throw NOT_IMPLEMENTED('showModal', '5');
   }
 
   /**
-   * Open a confirmation dialog and resolve with the user's choice. Used to gate
-   * every destructive action (delete / reset / replace-on-import) — PRD FR-41.
-   * @param {Object} _options — { title, body, confirmLabel, danger? }
-   * @returns {Promise<boolean>} resolves true on confirm, false on cancel.
-   * @todo Phase 2: implement alertdialog with safe-action default focus.
+   * Open a confirmation dialog; resolves with the user's choice (UX-Spec §4.15).
+   * @todo Phase 3: implement alertdialog gating destructive actions (FR-41).
    */
   function showDialog(_options) {
-    return Promise.reject(NOT_IMPLEMENTED('showDialog'));
+    return Promise.reject(NOT_IMPLEMENTED('showDialog', '3'));
   }
 
   /**
-   * Apply a theme by setting/removing the data-theme attribute on <html>
-   * ('system' removes the attribute so the OS preference wins). UX-Spec §3.11.
-   * @param {string} _mode — one of StudioOS.constants.THEME
-   * @returns {void}
-   * @todo Phase 2: set document root data-theme and persist via storage/theme key.
+   * Apply a theme via data-theme on the document root (UX-Spec §3.11).
+   * @todo Deferred: the Phase 2 header theme toggle is a placeholder with no
+   *       functionality; theme wiring lands with Settings → Appearance (Phase 9).
    */
   function setTheme(_mode) {
-    throw NOT_IMPLEMENTED('setTheme');
+    throw NOT_IMPLEMENTED('setTheme', '9');
   }
 
   StudioOS.ui = {
