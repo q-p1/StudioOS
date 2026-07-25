@@ -346,6 +346,13 @@
           { label: 'Confirm golden-hour window with the venue', done: true },
           { label: 'Pack backup flash for the barn reception', done: false },
         ],
+        stageNotes: {
+          booking: 'Contract signed 12 weeks out. Retainer cleared the same week.',
+          planning:
+            'Sunset 8:12pm — hold 7:45–8:00pm for couple portraits in the orchard.\n' +
+            'Venue coordinator is Wren (best reached by text). Family photos to be ' +
+            'staged near the barn entrance for Ava’s grandmother.',
+        },
         notes:
           'Ceremony 4:30pm, first look at 2:15pm behind the orchard.\n\n' +
           'Ava’s grandmother has limited mobility — plan family photos close to ' +
@@ -394,6 +401,12 @@
         ageDays: 34,
         createdOffset: -34,
         extras: [{ label: 'Crop three verticals for save-the-date cards', done: false }],
+        stageNotes: {
+          editing:
+            '620 frames, culled to 68 selects. Warmer grade than the gallery samples ' +
+            '(+8 temp, lifted shadows). Two black-and-white conversions of the pier ' +
+            'shots requested.',
+        },
         notes:
           'Beautiful light on the day — 620 frames, culled to 68 selects.\n\n' +
           'They want a warmer grade than the gallery samples. Sofia asked for two ' +
@@ -512,6 +525,7 @@
         ageDays: p.ageDays,
       }),
       notes: p.notes,
+      stageNotes: p.stageNotes || {},
       isSample: true,
       createdAt: stamp(p.createdOffset, 10),
       updatedAt: stamp(Math.min(-1, p.createdOffset + Math.round(p.ageDays / 2)), 16),

@@ -11,11 +11,13 @@
  *
  * Public API: StudioOS.components.Tabs.create(options) → HTMLElement
  *   options: {
- *     tabs: [{ id, label, icon?, panel: Node|Function }],
+ *     tabs: [{ id, label, icon?, panel: Node|Function, cache? }],
  *     activeId?,          // defaults to the first tab
  *     onChange?(id),
  *     className?
  *   }
+ *   Set `cache: false` on a tab whose panel reads live data, so it is rebuilt
+ *   each time it is shown instead of served from the first build.
  *   Returned element also exposes: .setActive(id), .getActive()
  *
  * @see docs/UX-Spec.md §4.10
@@ -109,8 +111,12 @@
         panelHosts[tab.id].hidden = !isActive;
       });
 
-      if (!panelCache[id]) {
-        const tab = tabs.filter((t) => t.id === id)[0];
+      // Panels are built on first view and cached. A tab with `cache: false`
+      // rebuilds every time it is shown, so a panel that reads live data cannot
+      // go stale while the user works in a sibling tab.
+      const tab = tabs.filter((t) => t.id === id)[0];
+      if (!panelCache[id] || tab.cache === false) {
+        dom.clear(panelHosts[id]);
         const content = typeof tab.panel === 'function' ? tab.panel() : tab.panel;
         panelCache[id] = true;
         if (content) panelHosts[id].append(content);

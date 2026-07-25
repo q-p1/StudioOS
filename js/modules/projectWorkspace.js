@@ -45,6 +45,8 @@
     callbacks: {},
     activeTabId: 'overview',
     escapeHandler: null,
+    /** the header element, so progress can be refreshed without a full render */
+    headerEl: null,
   };
 
   /* ======================================================================= */
@@ -548,22 +550,27 @@
       },
       tabs: [
         {
+          // Reads live task data, so it is rebuilt each time it is shown rather
+          // than cached — otherwise work done in the Workflow tab would not be
+          // reflected here.
           id: 'overview',
           label: 'Overview',
           icon: 'dashboard',
+          cache: false,
           panel: () => buildOverview(project, stages),
         },
         {
           id: 'workflow',
           label: 'Workflow',
           icon: 'workflow',
+          cache: false,
           panel: () =>
-            buildPlaceholder({
-              icon: 'workflow',
-              title: 'Your eight-stage checklist lives here',
-              description:
-                'Work through this project stage by stage — tick off tasks, watch progress ' +
-                'fill in, and move the project forward when a stage is done.',
+            StudioOS.modules.projectWorkflow.build(project, stages, {
+              // A task was ticked: refresh the header's progress in place, which
+              // keeps focus and scroll position where the user left them.
+              onChanged: refreshHeader,
+              // The stage or status changed: re-render the whole workspace.
+              onStageChanged: () => refresh(),
             }),
         },
         {
@@ -632,6 +639,20 @@
     }
   }
 
+  /**
+   * Swap just the header for a freshly built one. Used when a task is ticked, so
+   * the progress bar and counts update without disturbing focus or scroll.
+   */
+  function refreshHeader() {
+    notifyChanged();
+    if (!state.headerEl || !state.projectId) return;
+    const project = storage.get('projects', state.projectId);
+    if (!project) return;
+    const next = buildHeader(project, storage.getStages());
+    state.headerEl.replaceWith(next);
+    state.headerEl = next;
+  }
+
   function attachEscape() {
     if (state.escapeHandler) return;
     state.escapeHandler = function onKeydown(event) {
@@ -672,8 +693,9 @@
     const stages = storage.getStages();
 
     dom.clear(container);
+    state.headerEl = buildHeader(project, stages);
     container.append(
-      dom.el('div', { class: 'workspace' }, [buildHeader(project, stages), buildTabs(project, stages)])
+      dom.el('div', { class: 'workspace' }, [state.headerEl, buildTabs(project, stages)])
     );
     attachEscape();
   }

@@ -167,6 +167,13 @@
       notes: str(i.notes),
 
       /**
+       * Per-stage working notes, keyed by stage key ({ planning: "…" }). Separate
+       * from `notes`, which is the project-wide note. Additive and defaulted, so
+       * data written before this field existed needs no migration.
+       */
+      stageNotes: utils.isPlainObject(i.stageNotes) ? i.stageNotes : {},
+
+      /**
        * Soft delete. Deleting a project stamps this timestamp instead of
        * removing the record, so nothing is ever destroyed by a stray click; the
        * record stays in storage (and in backups) and is simply hidden from every

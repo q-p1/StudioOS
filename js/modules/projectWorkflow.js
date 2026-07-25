@@ -1,0 +1,440 @@
+/**
+ * StudioOS — Workflow engine (the Workflow tab of a project)
+ * ============================================================================
+ * Moves one project through the eight fixed stages: see where it stands, tick
+ * off the stage's tasks, keep notes for that stage, and move on when ready.
+ *
+ * The eight stages come from the persistence layer (`storage.getStages()`), which
+ * is seeded from the frozen PRD pipeline: Inquiry → Discovery → Booking →
+ * Planning → Session → Editing → Delivery → Follow-up. Stages are fixed — there
+ * is no way to add, rename or reorder one here.
+ *
+ * DESIGN INTENT
+ *   Calm, fast, obvious. One primary action at the bottom, a read-only progress
+ *   track at the top, and a plain checklist in between. No board, no drag and
+ *   drop, no columns.
+ *
+ * ARCHITECTURE
+ *   - Everything is built inside `build()`, so the panel's element references and
+ *     update functions live in one closure. There is no module-level mutable
+ *     state, no event bus and no observers: a change writes through
+ *     StudioOS.storage and then updates exactly the elements affected.
+ *   - Ticking a task updates in place (progress bars, counts, the next-action
+ *     hint) so keyboard focus and scroll position survive. Changing stage is a
+ *     bigger change, so it asks the workspace to re-render.
+ *   - Saving is automatic. Tasks save immediately; notes save on a short debounce
+ *     and again on blur.
+ *
+ * Public API: StudioOS.modules.projectWorkflow
+ *   - build(project, stages, { onChanged, onStageChanged }) → HTMLElement
+ *
+ * @see docs/PRD.md §7.3 (stages), FR-19…FR-25
+ * @see docs/UX-Spec.md §5.6 (Project → Workflow)
+ */
+(function (StudioOS) {
+  'use strict';
+
+  const { dom, icons, storage, constants, utils } = StudioOS;
+  const C = StudioOS.components;
+  const shared = StudioOS.projectShared;
+  const { PROJECT_STATUS } = constants;
+
+  /** How long to wait after typing before writing stage notes. */
+  const NOTES_SAVE_DELAY = 500;
+  /** How long the "Saved" confirmation stays visible. */
+  const SAVED_VISIBLE_MS = 2000;
+
+  const TASK_DATE_OPTS = { day: 'numeric', month: 'short' };
+
+  /**
+   * Build the workflow panel for a project.
+   *
+   * @param {Object} project — the live storage record
+   * @param {Array} stages — the eight stage definitions
+   * @param {Object} [callbacks]
+   *   onChanged()      — data changed; refresh surrounding progress displays
+   *   onStageChanged() — the stage or status changed; re-render the workspace
+   * @returns {HTMLElement}
+   */
+  function build(project, stages, callbacks) {
+    const cb = callbacks || {};
+    const record = project;
+
+    const stageIndex = Math.max(
+      0,
+      stages.findIndex((stage) => stage.key === record.currentStage)
+    );
+    const stage = stages[stageIndex] || stages[0];
+    const previousStage = stageIndex > 0 ? stages[stageIndex - 1] : null;
+    const nextStage = stageIndex < stages.length - 1 ? stages[stageIndex + 1] : null;
+
+    /* --------------------------------------------------------------------- */
+    /* Persistence                                                           */
+    /* --------------------------------------------------------------------- */
+
+    function persist() {
+      storage.put('projects', record);
+      if (typeof cb.onChanged === 'function') cb.onChanged();
+    }
+
+    function tasksInStage() {
+      return record.tasks.filter((task) => task.stage === stage.key);
+    }
+
+    function openInStage() {
+      return tasksInStage().filter((task) => !task.done).length;
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Stage track (read-only progress indicator)                            */
+    /* --------------------------------------------------------------------- */
+
+    function buildTrack() {
+      const steps = stages.map((entry, index) => {
+        const isDone = index < stageIndex;
+        const isCurrent = index === stageIndex;
+        const marker = dom.el('span', {
+          class: 'stage-track__marker',
+          dataset: isCurrent ? { stageOrder: String(entry.order) } : {},
+          html: isDone ? icons.get('check', { size: 12 }) : null,
+          text: isDone ? null : String(entry.order),
+        });
+        return dom.el(
+          'li',
+          {
+            class:
+              'stage-track__step' +
+              (isDone ? ' is-done' : '') +
+              (isCurrent ? ' is-current' : ''),
+            attrs: isCurrent ? { 'aria-current': 'step' } : {},
+          },
+          [marker, dom.el('span', { class: 'stage-track__label', text: entry.name })]
+        );
+      });
+
+      return dom.el('ol', { class: 'stage-track', attrs: { role: 'list' } }, steps);
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Progress displays (updated in place)                                  */
+    /* --------------------------------------------------------------------- */
+
+    const overallBar = C.ProgressBar.create({
+      value: 0,
+      label: `${record.title}: overall task progress`,
+    });
+    const overallText = dom.el('span', { class: 'workflow__progress-text' });
+
+    const stageBar = C.ProgressBar.create({
+      value: 0,
+      label: `${stage.name}: stage task progress`,
+    });
+    const stageText = dom.el('span', { class: 'workflow__progress-text' });
+
+    const actionHint = dom.el('p', { class: 'workflow__hint' });
+
+    function refreshProgress() {
+      const progress = shared.progressOf(record, stages);
+      const inStage = progress.byStage[stage.key] || { total: 0, done: 0, percent: 0 };
+      const remaining = inStage.total - inStage.done;
+
+      overallBar.setValue(progress.percent);
+      overallText.textContent =
+        `${progress.percent}% overall · ${progress.done} of ${progress.total} tasks done`;
+
+      stageBar.setValue(inStage.percent);
+      stageText.textContent = inStage.total
+        ? `${inStage.percent}% · ${inStage.done} of ${inStage.total} done · ${remaining} remaining`
+        : 'No tasks in this stage';
+
+      if (!inStage.total) {
+        actionHint.textContent = 'This stage has no tasks.';
+      } else if (remaining === 0) {
+        actionHint.textContent = `Everything in ${stage.name} is done.`;
+      } else {
+        actionHint.textContent =
+          `${remaining} ${remaining === 1 ? 'task is' : 'tasks are'} still open in ${stage.name}.`;
+      }
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Task checklist                                                        */
+    /* --------------------------------------------------------------------- */
+
+    function buildTaskRow(task) {
+      const meta = dom.el('span', { class: 'task-row__meta' });
+
+      function syncMeta() {
+        meta.textContent =
+          task.done && task.doneAt
+            ? `Completed ${utils.formatDate(task.doneAt, TASK_DATE_OPTS)}`
+            : '';
+      }
+
+      const checkbox = C.Checkbox.create({
+        label: task.label,
+        checked: task.done,
+        onChange: (checked) => {
+          task.done = checked;
+          task.doneAt = checked ? new Date().toISOString() : null;
+          row.classList.toggle('is-done', checked);
+          syncMeta();
+          persist();
+          // Update in place so the checkbox keeps keyboard focus.
+          refreshProgress();
+        },
+      });
+
+      const row = dom.el('div', { class: `task-row${task.done ? ' is-done' : ''}` }, [
+        checkbox,
+        meta,
+      ]);
+      syncMeta();
+      return row;
+    }
+
+    function buildTaskList() {
+      const tasks = tasksInStage().slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+      if (!tasks.length) {
+        return dom.el('p', {
+          class: 'section-card__empty',
+          text: 'This stage has no tasks yet.',
+        });
+      }
+      return dom.el('div', { class: 'task-list' }, tasks.map(buildTaskRow));
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Stage notes (auto-saved)                                              */
+    /* --------------------------------------------------------------------- */
+
+    function buildNotes() {
+      const savedIndicator = dom.el('span', {
+        class: 'workflow__saved',
+        attrs: { 'aria-live': 'polite' },
+      });
+      let hideTimer = null;
+
+      const field = C.Input.create({
+        type: 'textarea',
+        rows: 4,
+        value: (record.stageNotes && record.stageNotes[stage.key]) || '',
+        placeholder: `Notes for ${stage.name} — anything you want to remember at this step…`,
+      });
+      field.input.setAttribute('aria-label', `Notes for the ${stage.name} stage`);
+
+      function showSaved() {
+        savedIndicator.textContent = 'Saved';
+        savedIndicator.classList.add('is-visible');
+        if (hideTimer) clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => {
+          savedIndicator.classList.remove('is-visible');
+        }, SAVED_VISIBLE_MS);
+      }
+
+      function saveNow() {
+        const value = field.getValue();
+        if (!record.stageNotes) record.stageNotes = {};
+        if (record.stageNotes[stage.key] === value) return;
+        record.stageNotes[stage.key] = value;
+        persist();
+        showSaved();
+      }
+
+      const saveSoon = utils.debounce(saveNow, NOTES_SAVE_DELAY);
+      field.input.addEventListener('input', saveSoon);
+      // Leaving the field commits immediately, so nothing is lost on navigation.
+      field.input.addEventListener('blur', saveNow);
+
+      return sectionCard(`${stage.name} notes`, field, { aside: savedIndicator });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Stage transitions                                                     */
+    /* --------------------------------------------------------------------- */
+
+    function applyStageChange(stageKey) {
+      record.currentStage = stageKey;
+      storage.put('projects', record);
+      // A stage change reshapes the whole panel, so let the workspace re-render.
+      if (typeof cb.onStageChanged === 'function') cb.onStageChanged();
+    }
+
+    function moveForward(target) {
+      applyStageChange(target.key);
+      C.Toast.show({
+        variant: 'success',
+        title: `Moved to ${target.name}`,
+        message: record.title,
+      });
+    }
+
+    /**
+     * Moving on with open tasks is allowed — the user is warned, never blocked.
+     */
+    function attemptForward(target) {
+      const open = openInStage();
+      if (open === 0) {
+        moveForward(target);
+        return;
+      }
+
+      const cancelButton = C.Button.create({
+        label: 'Stay here',
+        variant: 'ghost',
+        onClick: () => modal.close(),
+      });
+      const confirmButton = C.Button.create({
+        label: `Move to ${target.name}`,
+        variant: 'primary',
+        onClick: () => {
+          modal.close();
+          moveForward(target);
+        },
+      });
+
+      const modal = C.Modal.create({
+        title: 'Move on with open tasks?',
+        size: 'sm',
+        body: dom.el('div', { class: 'confirm-body' }, [
+          dom.el('p', {
+            text:
+              `${open} ${open === 1 ? 'task is' : 'tasks are'} still open in ` +
+              `${stage.name}.`,
+          }),
+          dom.el('p', {
+            class: 'confirm-body__note',
+            text:
+              `You can move to ${target.name} now and come back to them whenever ` +
+              'you like — nothing is lost.',
+          }),
+        ]),
+        footer: [cancelButton, confirmButton],
+      });
+
+      modal.open();
+      confirmButton.focus();
+    }
+
+    function moveBackward(target) {
+      applyStageChange(target.key);
+      C.Toast.show({ variant: 'info', title: `Back to ${target.name}`, message: record.title });
+    }
+
+    function setStatus(status, toastTitle) {
+      record.status = status;
+      storage.put('projects', record);
+      if (typeof cb.onStageChanged === 'function') cb.onStageChanged();
+      C.Toast.show({ variant: 'success', title: toastTitle, message: record.title });
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Next action                                                           */
+    /* --------------------------------------------------------------------- */
+
+    function buildActions() {
+      const isCompleted = record.status === PROJECT_STATUS.COMPLETED;
+
+      let primary;
+      if (nextStage) {
+        primary = C.Button.create({
+          label: `Move to ${nextStage.name}`,
+          variant: 'primary',
+          size: 'lg',
+          iconRight: 'arrowRight',
+          onClick: () => attemptForward(nextStage),
+        });
+      } else if (!isCompleted) {
+        // The end of the pipeline: finishing Follow-up completes the project.
+        primary = C.Button.create({
+          label: 'Mark project complete',
+          variant: 'primary',
+          size: 'lg',
+          icon: 'check',
+          onClick: () => setStatus(PROJECT_STATUS.COMPLETED, 'Project completed'),
+        });
+      } else {
+        // Completed projects keep a way back, so this is never a one-way door.
+        primary = C.Button.create({
+          label: 'Reopen project',
+          variant: 'secondary',
+          size: 'lg',
+          icon: 'restore',
+          onClick: () => setStatus(PROJECT_STATUS.ACTIVE, 'Project reopened'),
+        });
+      }
+
+      const back = previousStage
+        ? C.Button.create({
+            label: `Back to ${previousStage.name}`,
+            variant: 'ghost',
+            icon: 'arrowLeft',
+            onClick: () => moveBackward(previousStage),
+          })
+        : null;
+
+      return dom.el('div', { class: 'workflow__actions' }, [
+        dom.el('div', { class: 'workflow__actions-left' }, [back].filter(Boolean)),
+        dom.el('div', { class: 'workflow__actions-right' }, [actionHint, primary]),
+      ]);
+    }
+
+    /* --------------------------------------------------------------------- */
+    /* Assembly                                                              */
+    /* --------------------------------------------------------------------- */
+
+    function sectionCard(title, children, options) {
+      const o = options || {};
+      const head = dom.el('div', { class: 'section-card__head' }, [
+        dom.el('h3', { class: 'section-card__title', text: title }),
+        o.aside || null,
+      ]);
+      return C.Card.create({
+        className: 'section-card',
+        children: [head].concat(Array.isArray(children) ? children : [children]),
+      });
+    }
+
+    const overview = dom.el('div', { class: 'workflow__overview' }, [
+      buildTrack(),
+      dom.el('div', { class: 'workflow__progress' }, [overallBar, overallText]),
+    ]);
+
+    const currentCard = C.Card.create({
+      className: 'stage-card',
+      children: [
+        dom.el('div', { class: 'stage-card__head' }, [
+          dom.el('div', { class: 'stage-card__identity' }, [
+            dom.el('span', {
+              class: 'stage-card__dot',
+              dataset: { stageOrder: String(stage.order) },
+            }),
+            dom.el('h3', { class: 'stage-card__title', text: stage.name }),
+            dom.el('span', {
+              class: 'stage-card__position',
+              text: `Stage ${stage.order} of ${stages.length}`,
+            }),
+          ]),
+        ]),
+        stage.description
+          ? dom.el('p', { class: 'stage-card__description', text: stage.description })
+          : null,
+        dom.el('div', { class: 'workflow__progress' }, [stageBar, stageText]),
+      ].filter(Boolean),
+    });
+
+    const root = dom.el('div', { class: 'workflow' }, [
+      overview,
+      currentCard,
+      sectionCard(`${stage.name} tasks`, buildTaskList()),
+      buildNotes(),
+      buildActions(),
+    ]);
+
+    refreshProgress();
+    return root;
+  }
+
+  StudioOS.modules = StudioOS.modules || {};
+  StudioOS.modules.projectWorkflow = { build };
+})((window.StudioOS = window.StudioOS || {}));
