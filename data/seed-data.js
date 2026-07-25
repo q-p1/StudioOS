@@ -1072,5 +1072,10 @@
     };
   }
 
-  StudioOS.seedData = { create, createStages };
+  /** The bundled prompt library on its own, for "restore starter prompts". */
+  function createBundledPrompts(referenceDate) {
+    return createPrompts(makeClock(referenceDate));
+  }
+
+  StudioOS.seedData = { create, createStages, createBundledPrompts };
 })((window.StudioOS = window.StudioOS || {}));

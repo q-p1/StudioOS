@@ -11,6 +11,7 @@
      1. Projects — toolbar, results, project card (grid + list), meta, actions
      2. Project workspace — header, tabs, overview (stats, cards, timeline)
      3. Workflow — stage track, current stage card, task checklist, next action
+     4. Workflow page — pipeline (stage panels, templates) + prompt library
    ========================================================================== */
 
 /* ==========================================================================
@@ -905,5 +906,302 @@
   }
   .deflist__row {
     grid-template-columns: 104px minmax(0, 1fr);
+  }
+}
+
+/* ==========================================================================
+   4. WORKFLOW PAGE (global) — Pipeline + Prompt Library
+   ========================================================================== */
+
+/* --- Pipeline ------------------------------------------------------------- */
+.pipeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.pipeline__intro {
+  max-width: var(--measure-body);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.pipeline__intro strong {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stage-panels {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Native <details> gives keyboard support and correct semantics for free. */
+.stage-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+.stage-panel[open] {
+  border-color: var(--color-border-strong);
+}
+.stage-panel__summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  cursor: pointer;
+  list-style: none;
+}
+/* Remove the default disclosure marker in every engine. */
+.stage-panel__summary::-webkit-details-marker {
+  display: none;
+}
+.stage-panel__summary::marker {
+  content: "";
+}
+.stage-panel__summary:hover {
+  background: var(--color-bg-subtle);
+  border-radius: var(--radius-md);
+}
+.stage-panel__summary:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: -2px;
+  border-radius: var(--radius-md);
+}
+.stage-panel__dot {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+}
+.stage-panel__dot[data-stage-order="1"] { background: var(--color-stage-1); }
+.stage-panel__dot[data-stage-order="2"] { background: var(--color-stage-2); }
+.stage-panel__dot[data-stage-order="3"] { background: var(--color-stage-3); }
+.stage-panel__dot[data-stage-order="4"] { background: var(--color-stage-4); }
+.stage-panel__dot[data-stage-order="5"] { background: var(--color-stage-5); }
+.stage-panel__dot[data-stage-order="6"] { background: var(--color-stage-6); }
+.stage-panel__dot[data-stage-order="7"] { background: var(--color-stage-7); }
+.stage-panel__dot[data-stage-order="8"] { background: var(--color-stage-8); }
+.stage-panel__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.stage-panel__name {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.stage-panel__description {
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-panel__counts {
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-3);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+  white-space: nowrap;
+}
+.stage-panel__chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--color-text-tertiary);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+.stage-panel[open] .stage-panel__chevron {
+  transform: rotate(180deg);
+}
+.stage-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 var(--space-4) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-4);
+}
+.stage-panel__toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.stage-panel__note {
+  max-width: 60ch;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+
+/* Task template rows */
+.template-list {
+  display: flex;
+  flex-direction: column;
+}
+.template-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.template-row:hover {
+  background: var(--color-bg-sunken);
+}
+.template-row__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-size-body);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+/* A switched-off template is muted, never struck through — it is not "done". */
+.template-row.is-off .template-row__label {
+  color: var(--color-text-tertiary);
+}
+.template-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  opacity: 0.55;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.template-row:hover .template-row__actions,
+.template-row:focus-within .template-row__actions {
+  opacity: 1;
+}
+
+/* --- Prompt library ------------------------------------------------------ */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.library__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Category chips */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  height: 26px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+    color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.chip:hover {
+  background: var(--color-bg-sunken);
+  color: var(--color-text-primary);
+}
+.chip.is-active {
+  background: var(--color-accent-subtle);
+  border-color: transparent;
+  color: var(--color-accent);
+}
+
+/* A pressed toggle button (Favourites) */
+.toggle-btn.is-active {
+  background: var(--color-accent-subtle);
+  border-color: transparent;
+  color: var(--color-accent);
+}
+
+.prompt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--space-4);
+}
+.prompt-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.prompt-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.prompt-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.prompt-card__title {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+/* Preview a few lines of the prompt, preserving its line breaks. */
+.prompt-card__body {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  white-space: pre-wrap;
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-secondary);
+}
+.prompt-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: auto;
+}
+.prompt-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 0.6;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.prompt-card:hover .prompt-card__actions,
+.prompt-card:focus-within .prompt-card__actions {
+  opacity: 1;
+}
+.icon-btn.is-favourite {
+  color: var(--color-warning);
+}
+
+@media (max-width: 1023px) {
+  /* The summary is too tight for descriptions and three counts side by side. */
+  .stage-panel__description {
+    display: none;
+  }
+  .stage-panel__counts {
+    flex-direction: column;
+    gap: 0;
+    text-align: right;
+  }
+  .prompt-grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
 }

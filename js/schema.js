@@ -234,11 +234,19 @@
       name: str(i.name) || (canonical ? canonical.name : str(i.key)),
       order: int(i.order, canonical ? canonical.order : 0),
       description: str(i.description),
-      /** template tasks that NEW projects inherit (PRD FR-19/FR-23). */
+      /**
+       * Template tasks that NEW projects inherit (PRD FR-19/FR-23). Editing these
+       * never touches projects that already exist.
+       *
+       * `enabled` lets a template be kept but skipped when creating a project.
+       * It is additive and defaults to true, so templates written before the flag
+       * existed need no migration.
+       */
       defaultTasks: (Array.isArray(i.defaultTasks) ? i.defaultTasks : []).map((t, index) => ({
         id: str(t && t.id) || utils.generateId('tpl'),
         label: str(t && t.label != null ? t.label : t),
         order: int(t && t.order, index),
+        enabled: !(t && t.enabled === false),
       })),
     };
   }

@@ -111,15 +111,21 @@
    * Instantiate a project's checklist from the stage templates, so its progress
    * is meaningful from creation (PRD FR-20). Copies template labels only; it
    * applies no workflow rules.
+   *
+   * Templates are read live from storage every time a project is created, so a
+   * new project always inherits the CURRENT templates. Templates switched off in
+   * the Workflow module are skipped. Existing projects are never touched.
    */
   function tasksFromTemplates(stages) {
     const tasks = [];
     (stages || []).forEach((stage) => {
-      (stage.defaultTasks || []).forEach((template, index) => {
-        tasks.push(
-          schema.createTask({ stage: stage.key, label: template.label, order: index, done: false })
-        );
-      });
+      (stage.defaultTasks || [])
+        .filter((template) => template.enabled !== false)
+        .forEach((template, index) => {
+          tasks.push(
+            schema.createTask({ stage: stage.key, label: template.label, order: index, done: false })
+          );
+        });
     });
     return tasks;
   }

@@ -109,6 +109,17 @@
       '<line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="20" y2="12"/>' +
       '<line x1="4" y1="17.5" x2="20" y2="17.5"/>',
 
+    // Ordering / disclosure
+    chevronUp: '<polyline points="6 14.5 12 8.5 18 14.5"/>',
+    chevronDown: '<polyline points="6 9.5 12 15.5 18 9.5"/>',
+
+    // Favourites
+    star:
+      '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.9l5.4-.8z"/>',
+    starFilled:
+      '<path d="M12 4.2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 9.9l5.4-.8z" ' +
+      'fill="currentColor"/>',
+
     // Generic
     plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
     check: '<polyline points="20 6 9 17 4 12"/>',
