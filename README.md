@@ -24,9 +24,11 @@ The five top-level modules are **Dashboard · Projects · Workflow · Resources 
 Settings**. (The Prompt Library is merged into Workflow so prompt templates are
 contextual to the current stage.)
 
-**Current status: Phase 1 — project scaffold / architecture.** The application
-shell, design-system tokens, and modular JavaScript architecture are in place.
-No UI screens or features are implemented yet; those arrive in later phases.
+**Current status: Phase 4 — persistence engine complete.** The application shell,
+design system, reusable component library, and the full data layer (schema,
+storage service, validation, migrations, export/import, demo workspace) are in
+place. Feature screens — projects, workflow, dashboard, resources, settings —
+arrive in the phases that follow.
 
 ## Architecture
 
@@ -56,14 +58,19 @@ StudioOS/
 │   ├── config.js           # immutable runtime config (creates namespace)
 │   ├── constants.js        # frozen domain vocabulary (stages, statuses…)
 │   ├── utils.js            # generic pure helpers (no business logic)
-│   ├── storage.js          # persistence interface (impl Phase 3)
-│   ├── router.js           # hash router interface (impl Phase 4)
-│   ├── ui.js               # rendering/overlay interface (impl Phase 2+)
+│   ├── schema.js           # data model: factories, validation, normalization
+│   ├── migrations.js       # versioned schema migration chain (v1→v2→…)
+│   ├── backup.js           # export/import engine (validate, migrate, merge)
+│   ├── storage.js          # THE storage service (only localStorage consumer)
+│   ├── router.js           # hash router interface (not yet implemented)
+│   ├── icons.js            # inline SVG icon set
+│   ├── components/         # reusable UI component library + dev showcase
+│   ├── ui.js               # app shell + overlay hosts
 │   ├── app.js              # bootstrap / composition root (entry point)
-│   └── modules/            # one feature module per route (from Phase 5)
+│   └── modules/            # one feature module per route (future)
 │
 ├── data/
-│   └── seed-data.js        # default data envelope (embedded, not fetched)
+│   └── seed-data.js        # demo workspace (embedded as JS, never fetched)
 │
 └── docs/                   # Frozen product documentation (do not edit here)
     ├── PRD.md              #   what the product is (source of truth)
@@ -101,12 +108,36 @@ mechanical.
 | Config | `config.js` | Immutable app settings (version, storage key, timings, flags). Creates the `StudioOS` namespace. |
 | Constants | `constants.js` | Frozen domain enums: stages, statuses, types, categories, routes, event names. |
 | Utils | `utils.js` | Generic pure helpers (id, debounce, clone, escape, dates, DOM select). No business logic. |
-| Data | `seed-data.js` | Default data envelope applied on first run (shape only in Phase 1). |
-| Storage | `storage.js` | The only path to persistence. Adapter interface; localStorage impl in Phase 3. |
-| Router | `router.js` | Hash-based routing interface (impl Phase 4). |
-| UI | `ui.js` | Shell mount + overlay hosts (toasts/modals/dialogs) + theme (impl Phase 2+). |
-| App | `app.js` | Composition root: wires layers and starts the app. |
-| Modules | `modules/*` | One feature module per route (from Phase 5). See `js/modules/README.md`. |
+| Schema | `schema.js` | The data model: record factories, validation, normalization, derived progress. Pure — no I/O. |
+| Migrations | `migrations.js` | One-step-at-a-time schema upgrades so future releases never break saved data. |
+| Backup | `backup.js` | Export/import engine: serialize, parse, validate, migrate, detect conflicts, merge. |
+| Storage | `storage.js` | **The** storage service. The only module that touches `localStorage`; everything else goes through it. |
+| Seed data | `data/seed-data.js` | The demo workspace applied on first run (embedded as JS so it works from `file://`). |
+| Icons | `icons.js` | Inline SVG icon set (no external sprite — blocked under `file://`). |
+| Components | `components/*` | Reusable UI library (button, input, card, modal, toast…) + dev-only showcase. |
+| UI | `ui.js` | App shell (sidebar/header/main) and overlay hosts. |
+| App | `app.js` | Composition root: initializes storage, mounts the shell, starts the app. |
+| Modules | `modules/*` | One feature module per route (future). See `js/modules/README.md`. |
+
+### Data layer
+
+All application data lives in a single **App Data envelope** — one JSON object
+holding the studio profile, settings, the eight workflow stages (with their
+default task templates), projects (each owning its tasks and notes), the prompt
+/ template library, and resources. It is the unit that is persisted, exported,
+and imported.
+
+- **One access boundary.** Features call `StudioOS.storage.*` and never
+  `localStorage` directly, so the engine can change without touching callers.
+- **Versioned + migratable.** The envelope carries a schema `version`; older data
+  is upgraded through a migration chain before use.
+- **Validated.** Imports are parsed, validated, migrated and normalized before
+  anything is written — a bad file leaves the workspace untouched.
+- **Fails safely.** Missing storage, private browsing, quota exhaustion and
+  corrupt data are all handled without losing data or blocking startup.
+- **Portable.** Export/import of a pretty-printed JSON backup is the supported
+  way to move data between machines (browser storage does not travel with the
+  folder).
 
 ### CSS layering
 
@@ -155,16 +186,18 @@ introduced.
 
 | Phase | Focus |
 |-------|-------|
-| **1 — Scaffold** ✅ | Folder structure, app shell, design tokens, modular JS architecture (interfaces + boot). |
-| **2 — Design system + shell** | Realize components in CSS/JS; build sidebar, header, theme toggle, toast/modal/dialog hosts; first-run onboarding. |
-| **3 — Storage + data model** | Implement the storage adapter, hydrate/seed lifecycle, autosave, corruption/quota handling. |
-| **4 — Router + navigation** | Hash routing, module registration, instant view switching, "go to" shortcuts. |
-| **5 — Projects** | List, create, and detail (Overview / Workflow / Notes); search & filter. |
-| **6 — Workflow** | Pipeline (stage task templates) + Prompt Library, contextual prompts, token substitution. |
-| **7 — Dashboard** | Overview, attention area, pipeline summary, deep links. |
-| **8 — Resources** | Reference hub: bundled guides + user resources. |
-| **9 — Settings + data mgmt** | Studio profile, appearance, export / import / reset flows. |
-| **10 — Palette, a11y & polish** | Command palette, keyboard map, accessibility pass, responsive QA, cross-browser hardening. |
+| **1 — Scaffold** ✅ | Folder structure, app shell skeleton, design tokens, modular JS architecture. |
+| **2 — Application shell** ✅ | Fixed sidebar + header, scrolling main, reusable page container, tablet icon rail. |
+| **2.5 — Shell refinement** ✅ | Spacing, hierarchy, realistic empty states, disabled-control affordances, content width. |
+| **3 — Component library** ✅ | Button, icon button, input, search, card, badge, checkbox, progress, empty state, divider, tooltip, toast, modal + dev showcase. |
+| **4 — Persistence engine** ✅ | Data model, storage service, validation, versioning, migrations, export/import, demo workspace. |
+| **5 — Router + navigation** | Hash routing, module registration, instant view switching, "go to" shortcuts. |
+| **6 — Projects** | List, create, and detail (Overview / Workflow / Notes); search & filter. |
+| **7 — Workflow** | Pipeline (stage task templates) + prompt library, contextual prompts, token substitution. |
+| **8 — Dashboard** | Overview, attention area, pipeline summary, deep links. |
+| **9 — Resources** | Reference hub: bundled guides + user resources. |
+| **10 — Settings + data mgmt** | Studio profile, appearance, export / import / reset flows wired to the engine. |
+| **11 — Palette, a11y & polish** | Command palette, keyboard map, accessibility pass, responsive QA, cross-browser hardening. |
 
 ## Documentation
 

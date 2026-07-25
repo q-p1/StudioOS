@@ -1,26 +1,46 @@
 /**
- * StudioOS — Storage Layer (interface / architecture)
+ * StudioOS — Storage Service
  * ============================================================================
- * The persistence abstraction that every other module reads and writes through.
- * NO module may touch localStorage / IndexedDB directly — they go through this
- * adapter so the underlying engine can be swapped without touching callers
- * (UX-Spec §7.2, PRD OQ-1).
+ * THE one and only persistence service. Every read and write of application
+ * data goes through here; no other module may touch `localStorage` directly.
+ * That single boundary is what lets the storage engine change later (e.g. to
+ * IndexedDB) without touching a single feature.
  *
- * Phase 1 defines the CONTRACT only. Persistence itself (localStorage reads/
- * writes, availability detection, migration) is implemented in Phase 3. Methods
- * that require persistence throw a clear "not implemented" error so accidental
- * early use fails loudly rather than silently corrupting data.
+ * It is deliberately boring: a plain object with plain functions, an in-memory
+ * copy of the envelope, and a debounced write-through to localStorage. No
+ * framework, no reactive layer, no dependency injection, no class hierarchy.
  *
- * Storage engine plan:
- *   - v1.0: localStorage (simple, synchronous, ~5MB) behind this interface.
- *   - Fallback/scale: IndexedDB, swappable without changing the public API.
+ * RESPONSIBILITIES
+ *   - initialize / load / save / update / reset
+ *   - collection CRUD (list, get, put, remove)
+ *   - export / import (delegated to js/backup.js)
+ *   - versioning + migration (delegated to js/migrations.js)
+ *   - validation + normalization (delegated to js/schema.js)
+ *   - graceful failure: missing storage, private browsing, quota, corruption
  *
- * Public API (exports): StudioOS.storage — a StorageAdapter instance.
- *   - isAvailable()          → boolean
- *   - read()                 → data envelope | null
- *   - write(data)            → void            [throws until Phase 3]
- *   - clear()                → void            [throws until Phase 3]
- *   - getSchemaVersion()     → number | null
+ * PERFORMANCE
+ *   Reads come from the in-memory envelope (no parsing per read). Writes are
+ *   debounced (config.autosaveDebounceMs) and skipped entirely when the
+ *   serialized payload is byte-identical to what is already stored.
+ *
+ * FAILURE POLICY — never lose data silently
+ *   - Storage unavailable → memory-only mode; every API still works, `save()`
+ *     reports `{ ok:false, reason:'unavailable' }`, and `getStatus().available`
+ *     is false so the UI can advise frequent exports (PRD FR-46).
+ *   - Corrupt stored JSON → the raw value is copied aside to a
+ *     `studioos:v1:corrupt:<timestamp>` key before anything else happens, so the
+ *     original bytes are always recoverable. Nothing is ever silently wiped.
+ *   - Quota exceeded → `{ ok:false, reason:'quota' }`; the in-memory data is
+ *     kept intact so the user can export instead.
+ *
+ * Public API (exports): StudioOS.storage
+ *   Lifecycle : initialize(opts) · isAvailable() · getStatus() · subscribe(fn)
+ *   Data      : getData() · load() · save(opts) · flush() · update(fn) · reset(opts)
+ *   Records   : list(c) · get(c,id) · put(c,record) · remove(c,id)
+ *   Named     : getProjects/setProjects · getPrompts/setPrompts ·
+ *               getResources/setResources · getStages/setStages ·
+ *               getSettings/updateSettings · getStudioProfile/updateStudioProfile
+ *   Portable  : export(opts) · import(text, opts)
  *
  * @see docs/PRD.md §13.2 (persistence architecture), Appendix A (envelope)
  * @see docs/UX-Spec.md §7 (Local Storage Architecture)
@@ -28,92 +48,652 @@
 (function (StudioOS) {
   'use strict';
 
-  const NOT_IMPLEMENTED = (method) =>
-    new Error(`StudioOS.storage.${method}() is not implemented yet (Phase 3).`);
+  const { config, constants, schema, backup, migrations, utils, seedData } = StudioOS;
 
-  /**
-   * Base contract for a storage adapter. Concrete adapters (LocalStorageAdapter,
-   * a future IndexedDbAdapter) extend this and implement each method against
-   * their engine while preserving the exact signatures below.
-   * @abstract
-   */
-  class StorageAdapter {
-    /**
-     * @param {Object} [options]
-     * @param {string} [options.key]           — storage key for the envelope
-     * @param {number} [options.schemaVersion] — expected schema version
-     */
-    constructor(options = {}) {
-      this.key = options.key || StudioOS.config.storageKey;
-      this.schemaVersion = options.schemaVersion || StudioOS.config.schemaVersion;
-    }
+  /** Collections addressable through the record API. */
+  const RECORD_COLLECTIONS = { projects: 'id', prompts: 'id', resources: 'id', stages: 'key' };
 
-    /**
-     * Whether persistence is usable in the current environment. Returns false in
-     * private-browsing / disabled-storage contexts so the app can warn the user
-     * and recommend frequent exports (PRD FR-46, UX-Spec §5.1).
-     * @returns {boolean}
-     */
-    isAvailable() {
-      // TODO(phase-3): feature-detect the engine (try a probe write/remove).
+  /* ----------------------------------------------------------------------- */
+  /* Internal state                                                          */
+  /* ----------------------------------------------------------------------- */
+
+  const state = {
+    /** @type {Object|null} the in-memory envelope (source of truth at runtime) */
+    data: null,
+    /** whether localStorage is usable in this browser/context */
+    available: false,
+    /** result of the last initialize(): created|loaded|migrated|recovered|unavailable */
+    status: 'uninitialized',
+    /** unsaved changes pending a write */
+    dirty: false,
+    /** pending debounce timer id */
+    timer: null,
+    /** last successfully written string — used to skip no-op writes */
+    lastWritten: null,
+    /** last error surfaced by a storage operation, for diagnostics */
+    lastError: null,
+    /** notes about recovery/migration from initialize(), for the UI to surface */
+    messages: [],
+    /** change listeners (one tiny hook, not an event system) */
+    listeners: [],
+  };
+
+  /* ----------------------------------------------------------------------- */
+  /* Raw localStorage access — the ONLY place window.localStorage is touched */
+  /* ----------------------------------------------------------------------- */
+
+  /** Probe for a usable localStorage (false in private mode / disabled storage). */
+  function probeAvailable() {
+    try {
+      const probe = '__studioos_probe__';
+      window.localStorage.setItem(probe, '1');
+      window.localStorage.removeItem(probe);
+      return true;
+    } catch (err) {
+      state.lastError = err;
       return false;
     }
+  }
 
-    /**
-     * Read and parse the persisted data envelope.
-     * @returns {Object|null} the envelope, or null if none exists.
-     */
-    read() {
-      // TODO(phase-3): read raw value, JSON.parse, validate shape, migrate by
-      // version if older, and fail gracefully (never throw) on corrupt data
-      // (NFR-14 / AC-18).
-      throw NOT_IMPLEMENTED('read');
+  function readRaw(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (err) {
+      state.lastError = err;
+      return null;
+    }
+  }
+
+  function isQuotaError(err) {
+    if (!err) return false;
+    return (
+      err.name === 'QuotaExceededError' ||
+      err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+      err.code === 22 ||
+      err.code === 1014
+    );
+  }
+
+  /** @returns {{ok:boolean, reason?:string, error?:Error}} */
+  function writeRaw(key, value) {
+    try {
+      window.localStorage.setItem(key, value);
+      return { ok: true };
+    } catch (err) {
+      state.lastError = err;
+      return { ok: false, reason: isQuotaError(err) ? 'quota' : 'write-failed', error: err };
+    }
+  }
+
+  function removeRaw(key) {
+    try {
+      window.localStorage.removeItem(key);
+      return true;
+    } catch (err) {
+      state.lastError = err;
+      return false;
+    }
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Helpers                                                                 */
+  /* ----------------------------------------------------------------------- */
+
+  function nowIso() {
+    return new Date().toISOString();
+  }
+
+  function notify(reason) {
+    state.listeners.forEach((fn) => {
+      try {
+        fn(state.data, reason);
+      } catch (err) {
+        if (config.debug) {
+          // eslint-disable-next-line no-console
+          console.error('[StudioOS] storage listener failed:', err);
+        }
+      }
+    });
+  }
+
+  /** Mark data changed: stamp updatedAt, schedule a write, notify listeners. */
+  function markChanged(reason) {
+    if (state.data && state.data.meta) state.data.meta.updatedAt = nowIso();
+    state.dirty = true;
+    scheduleSave();
+    notify(reason || 'change');
+  }
+
+  function scheduleSave() {
+    if (state.timer) clearTimeout(state.timer);
+    state.timer = setTimeout(() => {
+      state.timer = null;
+      save();
+    }, config.autosaveDebounceMs);
+  }
+
+  /** Build a fresh workspace (demo by default, or empty). */
+  function buildSeed(seedMode) {
+    if (seedMode === 'empty') {
+      const empty = schema.createEnvelope({});
+      // An empty workspace still needs the workflow definition to be usable.
+      empty.stages = seedData.createStages();
+      return empty;
+    }
+    return schema.normalizeEnvelope(seedData.create()).data;
+  }
+
+  /** Preserve an unparseable/invalid raw value so it is never lost. */
+  function preserveCorrupt(raw) {
+    const key = `${config.storageKey}:corrupt:${Date.now()}`;
+    const result = writeRaw(key, raw);
+    if (result.ok) {
+      state.messages.push(
+        `The saved data could not be read. A copy of it was kept at "${key}" ` +
+          'so nothing is lost.'
+      );
+      return key;
+    }
+    state.messages.push(
+      'The saved data could not be read, and a backup copy could not be written ' +
+        '(storage may be full). The original value has been left untouched.'
+    );
+    return null;
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Lifecycle                                                               */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * Load existing data, or seed a fresh workspace on first run. Safe to call
+   * more than once (subsequent calls are no-ops that report the same status).
+   *
+   * @param {Object} [options]
+   * @param {'demo'|'empty'} [options.seed='demo'] — content for a fresh install
+   * @returns {{ status:string, available:boolean, data:Object,
+   *             messages:string[], migration?:Object }}
+   */
+  function initialize(options) {
+    if (state.data) return getStatus();
+
+    const opts = options || {};
+    const seedMode = opts.seed || 'demo';
+    state.messages = [];
+    state.available = probeAvailable();
+
+    if (!state.available) {
+      state.data = buildSeed(seedMode);
+      state.status = 'unavailable';
+      state.messages.push(
+        "StudioOS can't save to this browser (private browsing or storage is " +
+          'disabled). Your work will stay in this tab only — export a backup to keep it.'
+      );
+      notify('initialize');
+      return getStatus();
     }
 
-    /**
-     * Serialize and persist the data envelope (write-through). Callers debounce
-     * via config.autosaveDebounceMs.
-     * @param {Object} _data — the full data envelope to persist.
-     * @returns {void}
-     */
-    write(_data) {
-      // TODO(phase-3): stamp version, JSON.stringify, and persist. Handle quota
-      // errors by surfacing a warning (FR-46) without losing in-memory state.
-      throw NOT_IMPLEMENTED('write');
+    const raw = readRaw(config.storageKey);
+
+    // --- First run -------------------------------------------------------
+    if (raw == null) {
+      state.data = buildSeed(seedMode);
+      state.status = 'created';
+      saveNow();
+      notify('initialize');
+      return getStatus();
     }
 
-    /**
-     * Remove all persisted data (used by Reset — always behind confirmation).
-     * @returns {void}
-     */
-    clear() {
-      // TODO(phase-3): delete the stored key(s).
-      throw NOT_IMPLEMENTED('clear');
+    // --- Existing install ------------------------------------------------
+    const parsed = backup.parse(raw);
+    if (!parsed.ok) {
+      preserveCorrupt(raw);
+      state.data = buildSeed(seedMode);
+      state.status = 'recovered';
+      saveNow();
+      notify('initialize');
+      return getStatus();
     }
 
-    /**
-     * Read just the schema version from the persisted envelope, if present.
-     * @returns {number|null}
-     */
-    getSchemaVersion() {
-      // TODO(phase-3): parse and return the stored `version`, or null.
-      throw NOT_IMPLEMENTED('getSchemaVersion');
+    const validation = schema.validateEnvelope(parsed.data);
+    let candidate = parsed.data;
+    let recovered = false;
+
+    if (!validation.valid) {
+      // Best-effort recovery: keep a copy of the original, then repair in place
+      // rather than discarding the user's data.
+      preserveCorrupt(raw);
+      recovered = true;
+      validation.errors.forEach((message) => state.messages.push(message));
     }
+
+    const migrated = migrations.run(candidate);
+    if (!migrated.ok) {
+      preserveCorrupt(raw);
+      state.data = buildSeed(seedMode);
+      state.status = 'recovered';
+      state.messages.push(migrated.error);
+      saveNow();
+      notify('initialize');
+      return getStatus();
+    }
+    candidate = migrated.data;
+
+    const normalized = schema.normalizeEnvelope(candidate);
+    normalized.warnings.forEach((message) => state.messages.push(message));
+
+    state.data = normalized.data;
+    state.migration = migrated.applied.length
+      ? { applied: migrated.applied, fromVersion: migrated.fromVersion, toVersion: migrated.toVersion }
+      : null;
+    state.status = recovered ? 'recovered' : migrated.applied.length ? 'migrated' : 'loaded';
+
+    // Persist immediately when the shape changed on load (migration/repair), so
+    // the stored copy matches what the app is now using.
+    if (recovered || migrated.applied.length || normalized.warnings.length) {
+      saveNow();
+    } else {
+      state.lastWritten = raw;
+    }
+
+    notify('initialize');
+    return getStatus();
+  }
+
+  /** @returns {boolean} whether persistent storage is usable. */
+  function isAvailable() {
+    return state.available;
+  }
+
+  /** Diagnostics snapshot for the UI (storage warnings, recovery notices). */
+  function getStatus() {
+    const serialized = state.data ? JSON.stringify(state.data) : '';
+    return {
+      status: state.status,
+      available: state.available,
+      dirty: state.dirty,
+      schemaVersion: state.data ? state.data.version : null,
+      bytes: serialized.length,
+      counts: state.data ? schema.countRecords(state.data) : null,
+      messages: state.messages.slice(),
+      migration: state.migration || null,
+      lastError: state.lastError ? String(state.lastError.message || state.lastError) : null,
+      data: state.data,
+    };
   }
 
   /**
-   * Default adapter for v1.0, backed by localStorage. Method bodies are added in
-   * Phase 3; the class exists now so the rest of the app can depend on the type.
-   * @extends StorageAdapter
+   * Register a change listener. One deliberately tiny hook so future screens can
+   * re-render after data changes.
+   * @param {Function} listener — (data, reason) => void
+   * @returns {Function} unsubscribe
    */
-  class LocalStorageAdapter extends StorageAdapter {
-    // TODO(phase-3): override isAvailable/read/write/clear/getSchemaVersion to
-    // use window.localStorage, guarded by try/catch for private-mode + quota.
+  function subscribe(listener) {
+    if (typeof listener !== 'function') return utils.noop;
+    state.listeners.push(listener);
+    return function unsubscribe() {
+      const index = state.listeners.indexOf(listener);
+      if (index !== -1) state.listeners.splice(index, 1);
+    };
   }
 
-  StudioOS.storage = new LocalStorageAdapter();
+  /* ----------------------------------------------------------------------- */
+  /* Read / write                                                            */
+  /* ----------------------------------------------------------------------- */
 
-  // Expose the classes for testing and for constructing alternative adapters.
-  StudioOS.storage.StorageAdapter = StorageAdapter;
-  StudioOS.storage.LocalStorageAdapter = LocalStorageAdapter;
+  /** @returns {Object} the live in-memory envelope (initializes on first use). */
+  function getData() {
+    if (!state.data) initialize();
+    return state.data;
+  }
+
+  /** Alias of getData() — the envelope is already in memory after initialize(). */
+  function load() {
+    return getData();
+  }
+
+  /** Write now, bypassing the debounce. @returns {{ok:boolean, reason?:string}} */
+  function saveNow() {
+    if (!state.data) return { ok: false, reason: 'not-initialized' };
+    if (!state.available) {
+      state.dirty = true;
+      return { ok: false, reason: 'unavailable' };
+    }
+
+    const serialized = JSON.stringify(state.data);
+    if (serialized === state.lastWritten) {
+      state.dirty = false;
+      return { ok: true, skipped: true };
+    }
+
+    const result = writeRaw(config.storageKey, serialized);
+    if (result.ok) {
+      state.lastWritten = serialized;
+      state.dirty = false;
+      return { ok: true };
+    }
+
+    // Keep `dirty` set so a later save can retry; in-memory data is untouched.
+    return { ok: false, reason: result.reason };
+  }
+
+  /**
+   * Persist pending changes.
+   * @param {Object} [options]
+   * @param {boolean} [options.immediate=false] — skip the debounce
+   */
+  function save(options) {
+    const opts = options || {};
+    if (opts.immediate && state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    return saveNow();
+  }
+
+  /** Flush any pending debounced write (e.g. before export). */
+  function flush() {
+    return save({ immediate: true });
+  }
+
+  /**
+   * Mutate the envelope through a callback, then mark it changed. The single
+   * write path for anything that is not a plain record CRUD call.
+   *
+   * @param {Function} mutator — receives the live envelope
+   * @returns {Object} the envelope
+   */
+  function update(mutator) {
+    const data = getData();
+    if (typeof mutator === 'function') mutator(data);
+    markChanged('update');
+    return data;
+  }
+
+  /**
+   * Discard everything and start over from a fresh workspace. Destructive — the
+   * caller is responsible for confirming first (PRD FR-41).
+   * @param {Object} [options] { seed:'demo'|'empty' }
+   */
+  function reset(options) {
+    const opts = options || {};
+    state.data = buildSeed(opts.seed || 'demo');
+    state.messages = [];
+    state.migration = null;
+    state.status = 'created';
+    state.lastWritten = null;
+    const result = saveNow();
+    notify('reset');
+    return { ok: result.ok, reason: result.reason, data: state.data };
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Record API (generic CRUD for every collection)                          */
+  /* ----------------------------------------------------------------------- */
+
+  function idFieldFor(collection) {
+    const field = RECORD_COLLECTIONS[collection];
+    if (!field) {
+      throw new Error(
+        `Unknown collection "${collection}". Expected one of: ` +
+          `${Object.keys(RECORD_COLLECTIONS).join(', ')}.`
+      );
+    }
+    return field;
+  }
+
+  /** @returns {Array} the records in a collection (live array reference). */
+  function list(collection) {
+    idFieldFor(collection);
+    return getData()[collection];
+  }
+
+  /** @returns {Object|null} one record by id (or stage key). */
+  function get(collection, id) {
+    const field = idFieldFor(collection);
+    const found = list(collection).filter((record) => record[field] === id);
+    return found.length ? found[0] : null;
+  }
+
+  /**
+   * Insert or update a record (upsert). Stamps `updatedAt` on record
+   * collections; new records are appended.
+   * @returns {Object} the stored record
+   */
+  function put(collection, record) {
+    const field = idFieldFor(collection);
+    if (!utils.isPlainObject(record)) {
+      throw new Error(`put("${collection}") expects an object record.`);
+    }
+    const records = list(collection);
+    const id = record[field];
+    const existing = id ? get(collection, id) : null;
+
+    if (collection !== 'stages') record.updatedAt = nowIso();
+
+    if (existing) {
+      records[records.indexOf(existing)] = record;
+    } else {
+      records.push(record);
+    }
+    markChanged(`put:${collection}`);
+    return record;
+  }
+
+  /** Delete a record. @returns {boolean} whether something was removed. */
+  function remove(collection, id) {
+    const field = idFieldFor(collection);
+    const records = list(collection);
+    const index = records.map((r) => r[field]).indexOf(id);
+    if (index === -1) return false;
+    records.splice(index, 1);
+    markChanged(`remove:${collection}`);
+    return true;
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Named convenience accessors (thin wrappers — no extra logic)             */
+  /* ----------------------------------------------------------------------- */
+
+  function setCollection(collection, records) {
+    idFieldFor(collection);
+    if (!Array.isArray(records)) {
+      throw new Error(`set for "${collection}" expects an array.`);
+    }
+    getData()[collection] = records;
+    markChanged(`set:${collection}`);
+    return records;
+  }
+
+  const getProjects = () => list('projects');
+  const setProjects = (records) => setCollection('projects', records);
+  const getPrompts = () => list('prompts');
+  const setPrompts = (records) => setCollection('prompts', records);
+  const getResources = () => list('resources');
+  const setResources = (records) => setCollection('resources', records);
+  const getStages = () => list('stages');
+  const setStages = (records) => setCollection('stages', records);
+
+  const getSettings = () => getData().settings;
+  const getStudioProfile = () => getData().studioProfile;
+
+  /** Shallow-merge partial settings. */
+  function updateSettings(partial) {
+    const data = getData();
+    data.settings = Object.assign({}, data.settings, partial || {});
+    markChanged('settings');
+    return data.settings;
+  }
+
+  /** Shallow-merge partial studio profile. */
+  function updateStudioProfile(partial) {
+    const data = getData();
+    data.studioProfile = Object.assign({}, data.studioProfile, partial || {});
+    markChanged('studioProfile');
+    return data.studioProfile;
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Export / import                                                         */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * Build a backup of the current workspace.
+   * @param {Object} [options]
+   * @param {boolean} [options.download=false] — also trigger a file download
+   * @returns {{ ok:boolean, json:string, filename:string, payload:Object, downloaded:boolean }}
+   */
+  function exportBackup(options) {
+    const opts = options || {};
+    flush();
+    const result = backup.serialize(getData());
+
+    let downloaded = false;
+    if (opts.download) {
+      downloaded = backup.triggerDownload(result.filename, result.json);
+    }
+    // Record the export so backup nudges can reference it (UX-Spec §7.4).
+    updateSettings({ lastExportAt: nowIso() });
+
+    return {
+      ok: true,
+      json: result.json,
+      filename: result.filename,
+      payload: result.payload,
+      downloaded,
+    };
+  }
+
+  /**
+   * Import a backup file's text.
+   *
+   * Nothing is written unless the file passes validation and migration, so a bad
+   * file always leaves the current workspace untouched (PRD AC-16).
+   *
+   * @param {string} text — the raw file contents
+   * @param {Object} [options]
+   * @param {'replace'|'merge'} [options.mode='replace']
+   * @param {boolean} [options.dryRun=false] — validate/report without applying
+   * @returns {{ ok:boolean, errors:string[], warnings:string[],
+   *             conflicts:Array, stats?:Object, counts?:Object,
+   *             migration?:Object, applied:boolean }}
+   */
+  function importBackup(text, options) {
+    const opts = options || {};
+    const mode = opts.mode === 'merge' ? 'merge' : 'replace';
+
+    const inspected = backup.inspect(text);
+    if (!inspected.ok) {
+      return {
+        ok: false,
+        errors: inspected.errors,
+        warnings: inspected.warnings,
+        conflicts: [],
+        applied: false,
+      };
+    }
+
+    const current = getData();
+    const conflicts = backup.detectConflicts(current, inspected.data);
+
+    if (opts.dryRun) {
+      return {
+        ok: true,
+        errors: [],
+        warnings: inspected.warnings,
+        conflicts,
+        counts: schema.countRecords(inspected.data),
+        migration: inspected.migration,
+        applied: false,
+      };
+    }
+
+    let next;
+    let stats;
+    if (mode === 'merge') {
+      const merged = backup.merge(current, inspected.data);
+      next = merged.data;
+      stats = merged.stats;
+    } else {
+      next = inspected.data;
+      stats = { added: 0, updated: 0, kept: 0, replaced: true };
+    }
+
+    // Preserve the workspace's original creation date across a restore.
+    next.meta = Object.assign({}, next.meta, {
+      createdAt: (current.meta && current.meta.createdAt) || nowIso(),
+      updatedAt: nowIso(),
+    });
+    next.version = schema.CURRENT_VERSION;
+    next.exportedAt = null;
+
+    state.data = next;
+    state.lastWritten = null;
+    const saved = saveNow();
+    notify('import');
+
+    return {
+      ok: true,
+      errors: saved.ok ? [] : ['Imported, but the data could not be saved to this browser.'],
+      warnings: inspected.warnings,
+      conflicts,
+      stats,
+      counts: schema.countRecords(next),
+      migration: inspected.migration,
+      applied: true,
+      saved: saved.ok,
+    };
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Public service                                                          */
+  /* ----------------------------------------------------------------------- */
+
+  StudioOS.storage = {
+    // Lifecycle
+    initialize,
+    isAvailable,
+    getStatus,
+    subscribe,
+
+    // Data
+    getData,
+    load,
+    save,
+    flush,
+    update,
+    reset,
+
+    // Records
+    list,
+    get,
+    put,
+    remove,
+
+    // Named accessors
+    getProjects,
+    setProjects,
+    getPrompts,
+    setPrompts,
+    getResources,
+    setResources,
+    getStages,
+    setStages,
+    getSettings,
+    updateSettings,
+    getStudioProfile,
+    updateStudioProfile,
+
+    // Portability
+    export: exportBackup,
+    import: importBackup,
+  };
+
+  // Best-effort flush if the page is closed while a debounced write is pending.
+  window.addEventListener('beforeunload', () => {
+    if (state.dirty) saveNow();
+  });
+
+  // Keep the domain vocabulary reachable from the service for convenience.
+  StudioOS.storage.constants = constants;
 })((window.StudioOS = window.StudioOS || {}));

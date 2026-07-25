@@ -47,33 +47,44 @@
       return;
     }
 
-    // --- Step 1: environment ready (Phase 1) --------------------------------
+    // --- Step 1: environment ready ------------------------------------------
     // Mark the shell as booted so tooling/tests can assert the scaffold loaded.
     root.dataset.appState = 'ready';
+
+    // --- Step 2: data layer -------------------------------------------------
+    // Load the saved workspace, or seed a fresh one on first run. All failures
+    // are reported in the returned status rather than thrown, so a storage
+    // problem can never stop the app from starting.
+    const storageStatus = StudioOS.storage.initialize();
+    root.dataset.dataState = storageStatus.status;
 
     if (config.debug) {
       // eslint-disable-next-line no-console
       console.info(
-        `[StudioOS] ${config.appName} v${config.version} — Phase 1 scaffold booted (offline, no backend).`
+        `[StudioOS] ${config.appName} v${config.version} booted (offline, no backend). ` +
+          `Data: ${storageStatus.status}, schema v${storageStatus.schemaVersion}, ` +
+          `storage ${storageStatus.available ? 'available' : 'UNAVAILABLE'}.`
       );
+      storageStatus.messages.forEach((message) => {
+        // eslint-disable-next-line no-console
+        console.warn('[StudioOS]', message);
+      });
     }
 
-    // --- Step 4: build the application shell (Phase 2) ----------------------
-    // The UI layer constructs the persistent sidebar/header/main frame into the
-    // root. No data, routing, or feature logic is involved yet.
+    // --- Step 3: build the application shell --------------------------------
+    // The UI layer constructs the persistent sidebar/header/main frame. It does
+    // not read application data yet — feature screens arrive in later phases.
     StudioOS.ui.mount(root);
 
     // --- Remaining steps: wired in later phases -----------------------------
-    // The calls below stay documented (not invoked) because their layers are
-    // still interface-only and would throw "not implemented". They record the
-    // composition order for the engineer picking up Phase 3+.
+    // Documented (not invoked) because these layers are still interface-only.
     //
-    // TODO(phase-9): StudioOS.ui.setTheme(<persisted-or-preferred-theme>);
-    // TODO(phase-3): const data = StudioOS.storage.isAvailable()
-    //                  ? (StudioOS.storage.read() || seedFirstRun())
-    //                  : seedFirstRun();   // deepClone(StudioOS.seedData)
-    // TODO(phase-4): registerModuleRoutes(); StudioOS.router.start();
-    // TODO(phase-3): emit EVENTS.APP_READY; show onboarding on first run.
+    // TODO(theme): StudioOS.ui.setTheme(StudioOS.storage.getSettings().theme);
+    // TODO(routing): registerModuleRoutes(); StudioOS.router.start();
+    // TODO(onboarding): if (!StudioOS.storage.getSettings().onboardingDismissed)
+    //                     show the first-run introduction.
+    // TODO(storage warnings): surface storageStatus.messages in the UI when
+    //                     storage is unavailable or data was recovered (FR-46).
   }
 
   StudioOS.app = { init };

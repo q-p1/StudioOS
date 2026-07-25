@@ -64,14 +64,22 @@
       used instead of ES modules (ES modules are blocked under file://).
 
       Load order matters:
-        config → constants → utils → seed-data → storage → router → icons
+        config → constants → utils → data layer → router → icons
         → dom → component library → ui → app → showcase
+
+      Data layer: schema (model) → migrations → seed-data → backup → storage.
+      The storage service is the only module that touches localStorage.
     -->
     <script src="js/config.js"></script>
     <script src="js/constants.js"></script>
     <script src="js/utils.js"></script>
+
+    <script src="js/schema.js"></script>
+    <script src="js/migrations.js"></script>
     <script src="data/seed-data.js"></script>
+    <script src="js/backup.js"></script>
     <script src="js/storage.js"></script>
+
     <script src="js/router.js"></script>
     <script src="js/icons.js"></script>
 
