@@ -138,6 +138,19 @@
   --color-info: var(--color-accent);
   --color-info-bg: var(--color-accent-subtle);
 
+  /* Solid fills for filled controls (primary/destructive buttons, checkbox,
+     progress). These are intentionally IDENTICAL in light and dark so white
+     text always meets contrast on the fill — unlike --color-accent, which is
+     tuned per-theme for text/links and would be too light as a dark-mode fill. */
+  --color-accent-solid: #5b5bd6;
+  --color-accent-solid-hover: #5050c4;
+  --color-accent-solid-active: #4646b0;
+  --color-danger-solid: #dc2626;
+  --color-danger-solid-hover: #b91c1c;
+
+  /* Overlay scrim behind modals/dialogs. */
+  --color-scrim: rgba(24, 24, 27, 0.45);
+
   /* Elevation (UX-Spec §3.5). */
   --shadow-0: none;
   --shadow-1: 0 1px 2px rgba(24, 24, 27, 0.06);
@@ -199,6 +212,7 @@
     --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.55);
 
     --color-selection-bg: #2c2c40;
+    --color-scrim: rgba(0, 0, 0, 0.6);
   }
 }
 
@@ -239,6 +253,7 @@
   --shadow-3: 0 12px 32px rgba(24, 24, 27, 0.14);
 
   --color-selection-bg: #eeeefb;
+  --color-scrim: rgba(24, 24, 27, 0.45);
 }
 
 :root[data-theme="dark"] {

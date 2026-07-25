@@ -1,0 +1,94 @@
+/* ==========================================================================
+   StudioOS — Component Showcase styles (DEVELOPMENT ONLY)
+   --------------------------------------------------------------------------
+   Layout for the internal component gallery (js/components/showcase.js). This
+   file is NOT part of the product and is loaded lazily only when the showcase
+   is activated via `?components`. Token-driven like everything else.
+   ========================================================================== */
+
+.showcase {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+
+.showcase__header {
+  padding: var(--space-10) var(--space-8) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+.showcase__heading {
+  font-size: var(--font-size-display);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.showcase__sub {
+  margin-top: var(--space-2);
+  color: var(--color-text-secondary);
+}
+
+.showcase__section {
+  max-width: var(--content-max-width);
+  margin-inline: auto;
+  padding: var(--space-8);
+  border-bottom: 1px solid var(--color-border);
+}
+.showcase__title {
+  font-size: var(--font-size-h2);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.showcase__desc {
+  margin-top: var(--space-1);
+  margin-bottom: var(--space-6);
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+
+.showcase__stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.showcase__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6);
+}
+.showcase__specimen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 160px;
+}
+.showcase__label {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+
+.showcase__inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text-secondary);
+}
+.showcase__progresslive {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 280px;
+}
+.showcase__progresslive .progress {
+  flex: 1 1 auto;
+}
+
+.showcase__cardtitle {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.showcase__carddesc {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}

@@ -64,7 +64,8 @@
       used instead of ES modules (ES modules are blocked under file://).
 
       Load order matters:
-        config → constants → utils → seed-data → storage → router → icons → ui → app
+        config → constants → utils → seed-data → storage → router → icons
+        → dom → component library → ui → app → showcase
     -->
     <script src="js/config.js"></script>
     <script src="js/constants.js"></script>
@@ -73,8 +74,29 @@
     <script src="js/storage.js"></script>
     <script src="js/router.js"></script>
     <script src="js/icons.js"></script>
+
+    <!-- Reusable component library (Phase 3). dom.js first (creates the
+         StudioOS.components namespace and is used by every component). -->
+    <script src="js/components/dom.js"></script>
+    <script src="js/components/button.js"></script>
+    <script src="js/components/iconButton.js"></script>
+    <script src="js/components/input.js"></script>
+    <script src="js/components/searchInput.js"></script>
+    <script src="js/components/card.js"></script>
+    <script src="js/components/badge.js"></script>
+    <script src="js/components/checkbox.js"></script>
+    <script src="js/components/progressBar.js"></script>
+    <script src="js/components/emptyState.js"></script>
+    <script src="js/components/divider.js"></script>
+    <script src="js/components/tooltip.js"></script>
+    <script src="js/components/toast.js"></script>
+    <script src="js/components/modal.js"></script>
+
     <script src="js/ui.js"></script>
     <!-- Feature modules (js/modules/*) are registered here from Phase 2 onward. -->
     <script src="js/app.js"></script>
+    <!-- Dev-only component showcase (activated with ?components); loaded last so
+         it can take over #app after the shell has mounted. -->
+    <script src="js/components/showcase.js"></script>
   </body>
 </html>
