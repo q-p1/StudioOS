@@ -1,0 +1,292 @@
+/* ==========================================================================
+   StudioOS — Feature Module Styles
+   --------------------------------------------------------------------------
+   Styles for feature modules (js/modules/*). Kept separate from
+   components.css so the reusable component layer stays free of
+   feature-specific rules. Token-driven like every other layer.
+
+   Loaded after components.css, before utilities.css.
+
+   SECTIONS
+     1. Projects — toolbar, results, project card (grid + list), meta, actions
+   ========================================================================== */
+
+/* ==========================================================================
+   1. PROJECTS
+   ========================================================================== */
+
+.projects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* --- Toolbar -------------------------------------------------------------- */
+.projects__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.projects__search {
+  flex: 1 1 240px;
+  min-width: 200px;
+  max-width: 380px;
+}
+/* Compact, unlabelled selects that sit inline in the toolbar. */
+.projects__filter {
+  flex: 0 0 auto;
+}
+.projects__filter .input {
+  min-width: 132px;
+}
+.projects__toolbar-spacer {
+  flex: 1 1 auto;
+}
+
+/* Segmented grid/list toggle. */
+.view-toggle {
+  display: inline-flex;
+  padding: 2px;
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-md);
+}
+.view-toggle .icon-btn {
+  width: 30px;
+  height: 30px;
+  color: var(--color-text-tertiary);
+}
+.view-toggle .icon-btn:hover {
+  background: transparent;
+  color: var(--color-text-primary);
+}
+.view-toggle .icon-btn.is-active {
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-1);
+}
+
+/* --- Result summary ------------------------------------------------------- */
+.projects__summary {
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+
+/* --- Results containers --------------------------------------------------- */
+.projects__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+.projects__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* --- Project card (shared) ----------------------------------------------- */
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+.project-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-1);
+}
+/* Brief highlight so a newly created or edited card is easy to spot. */
+.project-card.is-flagged {
+  animation: card-flag var(--motion-slow) var(--ease-standard);
+  border-color: var(--color-accent);
+}
+@keyframes card-flag {
+  from {
+    background: var(--color-accent-subtle);
+  }
+  to {
+    background: var(--color-surface);
+  }
+}
+/* Muted treatment for records that are no longer in play. */
+.project-card.is-inactive {
+  background: var(--color-bg-subtle);
+}
+.project-card.is-inactive .project-card__title {
+  color: var(--color-text-secondary);
+}
+
+.project-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.project-card__heading {
+  min-width: 0;
+}
+.project-card__title {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.project-card__client {
+  margin-top: 2px;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.project-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Progress block */
+.project-card__progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.project-card__progress-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+
+/* Meta rows (shoot date, last updated) */
+.project-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+.project-card__meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.project-card__meta-item .icon {
+  color: var(--color-text-tertiary);
+}
+
+/* Quick actions — always present, emphasised on hover/focus. */
+.project-card__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  opacity: 0.55;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.project-card:hover .project-card__actions,
+.project-card:focus-within .project-card__actions {
+  opacity: 1;
+}
+.project-card__actions .icon-btn--danger:not(:disabled):hover {
+  color: var(--color-danger);
+}
+
+/* Stage badge — the dot carries the stage's identity colour, the label carries
+   the meaning (colour is never the only signal). */
+.stage-badge__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-tertiary);
+}
+.stage-badge[data-stage-order="1"] .stage-badge__dot { background: var(--color-stage-1); }
+.stage-badge[data-stage-order="2"] .stage-badge__dot { background: var(--color-stage-2); }
+.stage-badge[data-stage-order="3"] .stage-badge__dot { background: var(--color-stage-3); }
+.stage-badge[data-stage-order="4"] .stage-badge__dot { background: var(--color-stage-4); }
+.stage-badge[data-stage-order="5"] .stage-badge__dot { background: var(--color-stage-5); }
+.stage-badge[data-stage-order="6"] .stage-badge__dot { background: var(--color-stage-6); }
+.stage-badge[data-stage-order="7"] .stage-badge__dot { background: var(--color-stage-7); }
+.stage-badge[data-stage-order="8"] .stage-badge__dot { background: var(--color-stage-8); }
+
+/* --- List-view layout ---------------------------------------------------- */
+.project-card--list {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+}
+.project-card--list .project-card__heading {
+  flex: 1 1 220px;
+}
+.project-card--list .project-card__badges {
+  flex: 0 0 auto;
+}
+.project-card--list .project-card__progress {
+  flex: 0 0 160px;
+}
+/* In a row, the count alone is enough — the bar makes "progress" obvious. */
+.project-card--list .project-card__progress-label {
+  justify-content: flex-end;
+}
+.project-card--list .project-card__progress-label span:first-child {
+  display: none;
+}
+.project-card--list .project-card__meta {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+.project-card--list .project-card__actions {
+  flex: 0 0 auto;
+}
+
+/* --- Create/Edit modal form --------------------------------------------- */
+.project-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.project-form__row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-4);
+}
+
+/* --- Delete confirmation ------------------------------------------------- */
+.confirm-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.confirm-body__note {
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+
+/* --- Responsive ---------------------------------------------------------- */
+@media (max-width: 1023px) {
+  .projects__grid {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+  /* List rows stack into a compact card on tablet, where a single row of
+     columns would be too cramped to read. */
+  .project-card--list {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--space-4);
+  }
+  .project-card--list .project-card__progress,
+  .project-card--list .project-card__meta {
+    flex: 1 1 auto;
+    justify-content: flex-start;
+  }
+  .project-form__row {
+    grid-template-columns: 1fr;
+  }
+  .projects__search {
+    max-width: none;
+  }
+}

@@ -9,8 +9,11 @@
  *
  * Public API: StudioOS.components.Toast
  *   - show(options) → { dismiss() }
- *       options: { variant='info', title?, message?, duration=4000 }
+ *       options: { variant='info', title?, message?, duration=4000,
+ *                  action?: { label, onClick } }
  *                 duration=0 keeps the toast until dismissed.
+ *                 `action` renders one inline button (e.g. Undo) that dismisses
+ *                 the toast after its handler runs.
  *
  * @see docs/UX-Spec.md §4.13
  */
@@ -43,6 +46,21 @@
     const content = [];
     if (o.title) content.push(dom.el('p', { class: 'toast__title', text: o.title }));
     if (o.message) content.push(dom.el('p', { class: 'toast__message', text: o.message }));
+    if (o.action && o.action.label) {
+      content.push(
+        dom.el('button', {
+          class: 'toast__action',
+          type: 'button',
+          text: o.action.label,
+          on: {
+            click: () => {
+              if (typeof o.action.onClick === 'function') o.action.onClick();
+              dismiss();
+            },
+          },
+        })
+      );
+    }
 
     let timer = null;
     function dismiss() {

@@ -166,6 +166,15 @@
       tasks: Array.isArray(i.tasks) ? i.tasks.map(createTask) : [],
       notes: str(i.notes),
 
+      /**
+       * Soft delete. Deleting a project stamps this timestamp instead of
+       * removing the record, so nothing is ever destroyed by a stray click; the
+       * record stays in storage (and in backups) and is simply hidden from every
+       * view. Additive and defaulted, so no migration is needed for data written
+       * before this field existed.
+       */
+      deletedAt: dateOrNull(i.deletedAt),
+
       /** demo/sample content flag so onboarding can label or clear it. */
       isSample: bool(i.isSample, false),
 

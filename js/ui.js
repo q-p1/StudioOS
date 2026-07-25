@@ -98,6 +98,8 @@
   let pageEls = [];
   let breadcrumbCurrentEl = null;
   let currentPageId = null;
+  /** page ids whose feature module has already been mounted. */
+  const mountedModules = Object.create(null);
 
   /* ----------------------------------------------------------------------- */
   /* Markup builders (pure functions returning HTML strings)                 */
@@ -218,6 +220,34 @@
   /* ----------------------------------------------------------------------- */
 
   /**
+   * Hand a page's content area to its feature module, if one is registered
+   * under `StudioOS.modules[pageId]`. Pages without a module keep the shell's
+   * placeholder content.
+   *
+   * This is the seam between the shell and feature modules: the shell owns the
+   * frame and the page heading, the module owns the page body. It stays here
+   * (rather than in the router) so the shell has exactly one place where feature
+   * content is attached.
+   *
+   * @param {string} pageId
+   */
+  function activateModule(pageId) {
+    const modules = StudioOS.modules || {};
+    const module = modules[pageId];
+    if (!module) return;
+
+    if (!mountedModules[pageId]) {
+      const pageEl = pageEls.filter((el) => el.dataset.page === pageId)[0];
+      const body = pageEl && utils.qs('.page__body', pageEl);
+      if (!body || typeof module.mount !== 'function') return;
+      module.mount(body);
+      mountedModules[pageId] = true;
+      return;
+    }
+    if (typeof module.render === 'function') module.render();
+  }
+
+  /**
    * Show one placeholder page and reflect it in the nav + breadcrumb. Purely
    * presentational: no URL, no history, no persistence.
    * @param {string} pageId
@@ -244,6 +274,7 @@
     if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = page.label;
 
     currentPageId = pageId;
+    activateModule(pageId);
   }
 
   function wireNav() {

@@ -12,9 +12,13 @@
  *   options: {
  *     title?, body?, footer?,           // string | Node | Node[]
  *     size='md', closeOnOverlay=true, closeOnEsc=true, showClose=true,
- *     onOpen?, onClose?
+ *     keepMounted=false, onOpen?, onClose?
  *   }
  *   controller: { el, open(), close(), setBody(content), destroy(), isOpen() }
+ *
+ * On close the overlay is detached from the DOM (and re-attached by the next
+ * `open()`), so transient dialogs never pile up as hidden nodes. Pass
+ * `keepMounted: true` to leave a long-lived modal in place.
  *
  * @see docs/UX-Spec.md §4.14
  */
@@ -147,6 +151,9 @@
         document.removeEventListener('keydown', onKeydown, true);
         if (lastFocused && typeof lastFocused.focus === 'function') lastFocused.focus();
         if (typeof o.onClose === 'function') o.onClose();
+        // Detach so repeated one-shot dialogs cannot accumulate in the DOM.
+        // `open()` re-appends, so a reused instance still works.
+        if (!o.keepMounted && overlay.parentNode) overlay.parentNode.removeChild(overlay);
         return controller;
       },
       destroy() {

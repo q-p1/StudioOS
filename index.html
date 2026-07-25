@@ -25,14 +25,16 @@
         2. variables   — design tokens (colors, type, spacing, radius, shadows)
         3. style       — global base element styles built on the tokens
         4. layout      — application frame scaffolding
-        5. components  — reusable component styles (populated from Phase 2)
-        6. utilities   — single-purpose helpers (loaded last so they win)
+        5. components  — reusable component library styles
+        6. modules     — feature module styles (projects, …)
+        7. utilities   — single-purpose helpers (loaded last so they win)
     -->
     <link rel="stylesheet" href="css/reset.css" />
     <link rel="stylesheet" href="css/variables.css" />
     <link rel="stylesheet" href="css/style.css" />
     <link rel="stylesheet" href="css/layout.css" />
     <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/modules.css" />
     <link rel="stylesheet" href="css/utilities.css" />
   </head>
 
@@ -100,8 +102,11 @@
     <script src="js/components/toast.js"></script>
     <script src="js/components/modal.js"></script>
 
+    <!-- Feature modules (js/modules/*). Each registers itself under
+         StudioOS.modules.<page> and is mounted by the UI layer on first view. -->
+    <script src="js/modules/projects.js"></script>
+
     <script src="js/ui.js"></script>
-    <!-- Feature modules (js/modules/*) are registered here from Phase 2 onward. -->
     <script src="js/app.js"></script>
     <!-- Dev-only component showcase (activated with ?components); loaded last so
          it can take over #app after the shell has mounted. -->
