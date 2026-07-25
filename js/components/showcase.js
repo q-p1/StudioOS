@@ -212,6 +212,23 @@
     );
   }
 
+  function tabsSection() {
+    const panel = (text) =>
+      dom.el('p', { class: 'showcase__carddesc', text });
+    return section(
+      'Tabs',
+      'Arrow keys move between tabs; panels are built the first time they are shown.',
+      C.Tabs.create({
+        ariaLabel: 'Example sections',
+        tabs: [
+          { id: 'one', label: 'Overview', icon: 'dashboard', panel: () => panel('First panel.') },
+          { id: 'two', label: 'Details', icon: 'note', panel: () => panel('Second panel.') },
+          { id: 'three', label: 'History', icon: 'clock', panel: () => panel('Third panel.') },
+        ],
+      })
+    );
+  }
+
   function dividerSection() {
     const vertical = dom.el('div', { class: 'showcase__inline' }, [
       dom.el('span', { text: 'Left' }),
@@ -311,6 +328,7 @@
       checkboxSection(),
       progressSection(),
       emptyStateSection(),
+      tabsSection(),
       dividerSection(),
       tooltipSection(pendingTooltips),
       toastSection(),

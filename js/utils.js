@@ -15,6 +15,9 @@
  *   - escapeHtml(str)             → string
  *   - clamp(n, min, max)          → number
  *   - isPlainObject(value)        → boolean
+ *   - parseDate(value)            → Date | null   (date-only strings are local)
+ *   - daysUntil(value)            → number | null (whole days from today)
+ *   - formatAgo(value)            → string        ("3d ago")
  *   - formatDate(value, options?) → string
  *   - noop()                      → void
  *   - qs(selector, root?)         → Element | null      (DOM helper)
@@ -120,6 +123,66 @@
   }
 
   /**
+   * Parse a stored date value into a Date.
+   *
+   * Date-only strings (YYYY-MM-DD, how shoot dates and deadlines are stored) are
+   * read as LOCAL dates. Parsing them with `new Date(string)` would treat them as
+   * UTC midnight and display the day before in western timezones.
+   *
+   * @param {Date|string|number} value
+   * @returns {Date|null} null for empty or unparseable input
+   */
+  function parseDate(value) {
+    if (value == null || value === '') return null;
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
+    if (typeof value === 'string') {
+      const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+      if (dateOnly) {
+        return new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+      }
+    }
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? null : parsed;
+  }
+
+  /**
+   * Whole calendar days from today until `value`. Negative means in the past,
+   * 0 means today.
+   * @param {Date|string|number} value
+   * @returns {number|null} null when there is no usable date
+   */
+  function daysUntil(value) {
+    const date = parseDate(value);
+    if (!date) return null;
+    const startOf = (d) => {
+      const copy = new Date(d);
+      copy.setHours(0, 0, 0, 0);
+      return copy;
+    };
+    return Math.round((startOf(date) - startOf(new Date())) / 86400000);
+  }
+
+  /**
+   * Compact relative time in the past, for "last updated" style labels.
+   * @param {Date|string|number} value
+   * @returns {string} e.g. "just now", "12m ago", "3d ago", "2mo ago"
+   */
+  function formatAgo(value) {
+    const date = parseDate(value);
+    if (!date) return 'unknown';
+    const minutes = Math.round((Date.now() - date.getTime()) / 60000);
+    if (minutes < 1) return 'just now';
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    const days = Math.round(hours / 24);
+    if (days < 30) return `${days}d ago`;
+    const months = Math.round(days / 30);
+    if (months < 12) return `${months}mo ago`;
+    return `${Math.round(months / 12)}y ago`;
+  }
+
+  /**
    * Format a date value for display using the browser's locale. Accepts a Date,
    * an ISO string, or a timestamp. Returns an empty string for invalid input.
    * @param {Date|string|number} value
@@ -127,9 +190,8 @@
    * @returns {string}
    */
   function formatDate(value, options) {
-    if (value == null || value === '') return '';
-    const date = value instanceof Date ? value : new Date(value);
-    if (Number.isNaN(date.getTime())) return '';
+    const date = parseDate(value);
+    if (!date) return '';
     const opts = options || { year: 'numeric', month: 'short', day: 'numeric' };
     return new Intl.DateTimeFormat(undefined, opts).format(date);
   }
@@ -181,6 +243,9 @@
     escapeHtml,
     clamp,
     isPlainObject,
+    parseDate,
+    daysUntil,
+    formatAgo,
     formatDate,
     noop,
     qs,
