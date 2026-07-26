@@ -12,6 +12,7 @@
      2. Project workspace — header, tabs, overview (stats, cards, timeline)
      3. Workflow — stage track, current stage card, task checklist, next action
      4. Workflow page — pipeline (stage panels, templates) + prompt library
+     5. Resources — resource cards, preview, checklist, picker; project notes
    ========================================================================== */
 
 /* ==========================================================================
@@ -1204,4 +1205,192 @@
   .prompt-grid {
     grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   }
+}
+
+/* ==========================================================================
+   5. RESOURCES + PROJECT NOTES
+   ========================================================================== */
+
+/* --- Resource card (extends the prompt card) ----------------------------- */
+.resource-card__description {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.resource-card__summary {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resource-card.is-archived {
+  background: var(--color-bg-subtle);
+}
+.resource-card.is-archived .prompt-card__title {
+  color: var(--color-text-secondary);
+}
+
+/* --- Preview (resources + prompts) --------------------------------------- */
+.resource-preview,
+.prompt-preview__wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.resource-preview__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.resource-preview__description {
+  font-size: var(--font-size-body);
+  color: var(--color-text-secondary);
+}
+.resource-preview__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.resource-preview__link {
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+}
+/* A recorded file location: readable and copyable, but not a link. */
+.resource-preview__path {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--font-size-small);
+}
+.resource-preview__path-label {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.resource-preview__path code {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-mono);
+  overflow-wrap: anywhere;
+}
+/* Reference text keeps its line breaks and wraps rather than scrolling sideways. */
+.resource-preview__text,
+.prompt-preview {
+  margin: 0;
+  padding: var(--space-4);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-body);
+  color: var(--color-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.prompt-preview__note {
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+
+/* Reference checklist — a list, not a task list: nothing to tick here. */
+.resource-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.resource-checklist__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  font-size: var(--font-size-small);
+  color: var(--color-text-primary);
+}
+.resource-checklist__box {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border: 1.5px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+/* --- Resource picker (link an existing resource) -------------------------- */
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.picker__note {
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+.picker__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-height: 320px;
+  overflow-y: auto;
+}
+.picker__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard),
+    border-color var(--motion-fast) var(--ease-standard);
+}
+.picker__row:hover {
+  background: var(--color-bg-sunken);
+  border-color: var(--color-border);
+}
+.picker__title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+.picker__meta {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+
+/* --- Library note (project Templates tab) -------------------------------- */
+.library__note {
+  max-width: var(--measure-body);
+  font-size: var(--font-size-small);
+  color: var(--color-text-tertiary);
+}
+
+/* --- Project notes ------------------------------------------------------- */
+.notes-panel {
+  max-width: var(--measure-reading);
+}
+.notes__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.notes__count {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+/* A comfortable writing surface: quiet frame, generous line height. */
+.notes__field .input--textarea {
+  min-height: 360px;
+  padding: var(--space-4);
+  line-height: 1.7;
+  background: var(--color-bg);
 }

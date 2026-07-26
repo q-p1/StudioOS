@@ -15,12 +15,19 @@
  *   or duplicate is yours to edit freely. If the bundled set is deleted, the
  *   empty state offers to restore it.
  *
- * Tokens such as {{clientName}} are copied literally here, because the library
- * has no project context to fill them from. Copying from inside a project — where
- * the values are known — arrives with the project Templates tab.
+ * ONE IMPLEMENTATION, TWO PLACES
+ *   This module renders both the global library (Workflow ▸ Prompt Library) and
+ *   the Templates tab inside a project. Pass a `project` and it switches to
+ *   browse mode: authoring actions are hidden, the stage filter starts on the
+ *   project's current stage, and copying fills the placeholders in from that
+ *   project's details. Without a `project` it is the full manager.
+ *
+ * Tokens such as {{clientName}} are copied literally in the global library,
+ * because there is no project to fill them from; inside a project they are
+ * substituted (PRD FR-31).
  *
  * Public API: StudioOS.modules.promptLibrary
- *   - build({ onChanged }) → HTMLElement
+ *   - build({ onChanged, project }) → HTMLElement
  *
  * @see docs/PRD.md FR-26…FR-31
  * @see docs/UX-Spec.md §5.9 (Workflow — Prompt Library), §4.11 (Prompt card)
@@ -69,11 +76,33 @@
    * @param {Object} [callbacks] { onChanged() }
    * @returns {HTMLElement}
    */
-  function build(callbacks) {
-    const cb = callbacks || {};
+  function build(options) {
+    const cb = options || {};
+    /** When set, this is the Templates tab of a project rather than the library. */
+    const project = cb.project || null;
+    const inProject = !!project;
 
     /** Ephemeral view state — resets with the app, like the Projects filters. */
-    const view = { query: '', category: 'all', stageKey: 'all', favouritesOnly: false };
+    const view = {
+      query: '',
+      category: 'all',
+      // Inside a project, open on the stage the project is actually in.
+      stageKey: inProject ? project.currentStage : 'all',
+      favouritesOnly: false,
+    };
+
+    /** Placeholder values for this project, or null in the global library. */
+    function tokenValues() {
+      if (!inProject) return null;
+      const record = storage.get('projects', project.id) || project;
+      return StudioOS.projectShared.tokensFor(record, storage.getStages());
+    }
+
+    /** The text to copy or preview: substituted in a project, literal outside. */
+    function resolveBody(prompt) {
+      const values = tokenValues();
+      return values ? utils.applyTokens(prompt.body, values) : prompt.body;
+    }
 
     const controls = { search: null, stage: null, chips: [], favourites: null };
     let summaryEl = null;
@@ -338,7 +367,8 @@
     }
 
     function copyPrompt(prompt, button) {
-      copyText(prompt.body).then((ok) => {
+      const text = resolveBody(prompt);
+      copyText(text).then((ok) => {
         if (!ok) {
           C.Toast.show({
             variant: 'error',
@@ -347,22 +377,63 @@
           });
           return;
         }
-        const original = button.querySelector('.btn__label');
-        if (original) {
-          const previous = original.textContent;
-          original.textContent = 'Copied';
-          setTimeout(() => {
-            original.textContent = previous;
-          }, 1600);
+        if (button) {
+          const label = button.querySelector('.btn__label');
+          if (label) {
+            const previous = label.textContent;
+            label.textContent = 'Copied';
+            setTimeout(() => {
+              label.textContent = previous;
+            }, 1600);
+          }
         }
-        C.Toast.show({
-          variant: 'success',
-          title: 'Copied to clipboard',
-          message: TOKEN_PATTERN.test(prompt.body)
-            ? 'Placeholders like {{clientName}} were copied as-is.'
-            : prompt.title,
-        });
+
+        let message = prompt.title;
+        if (inProject) {
+          const remaining = TOKEN_PATTERN.test(text);
+          message = remaining
+            ? 'Filled in from this project. Some placeholders had no value yet.'
+            : `Filled in with ${project.title}’s details.`;
+        } else if (TOKEN_PATTERN.test(text)) {
+          message = 'Placeholders like {{clientName}} were copied as-is.';
+        }
+        C.Toast.show({ variant: 'success', title: 'Copied to clipboard', message });
       });
+    }
+
+    /** Show the whole prompt — substituted when opened inside a project. */
+    function openPreview(prompt) {
+      const text = resolveBody(prompt);
+      const copyButton = C.Button.create({
+        label: 'Copy',
+        variant: 'primary',
+        icon: 'copy',
+        onClick: () => copyPrompt(prompt, copyButton),
+      });
+      const close = C.Button.create({
+        label: 'Close',
+        variant: 'ghost',
+        onClick: () => modal.close(),
+      });
+
+      const body = [dom.el('pre', { class: 'prompt-preview', text })];
+      if (inProject) {
+        body.unshift(
+          dom.el('p', {
+            class: 'prompt-preview__note',
+            text: `Placeholders filled in from ${project.title}.`,
+          })
+        );
+      }
+
+      const modal = C.Modal.create({
+        title: prompt.title,
+        size: 'lg',
+        body: dom.el('div', { class: 'prompt-preview__wrap' }, body),
+        footer: [close, copyButton],
+      });
+      modal.open();
+      copyButton.focus();
     }
 
     function restoreStarterPrompts() {
@@ -425,30 +496,43 @@
         onClick: () => copyPrompt(prompt, copyButton),
       });
 
-      // Bundled prompts offer Duplicate instead of Edit, so the originals stay
-      // intact as a reference (UX-Spec §5.9).
+      // Preview is available everywhere. Authoring actions belong to the library:
+      // inside a project this is a place to use prompts, not to manage them.
       const actions = [
-        isBundled
-          ? C.IconButton.create({
-              icon: 'copy',
-              ariaLabel: `Duplicate “${prompt.title}” to edit it`,
-              size: 'sm',
-              onClick: () => duplicatePrompt(prompt),
-            })
-          : C.IconButton.create({
-              icon: 'edit',
-              ariaLabel: `Edit “${prompt.title}”`,
-              size: 'sm',
-              onClick: () => openEditor(prompt),
-            }),
         C.IconButton.create({
-          icon: 'trash',
-          ariaLabel: `Delete “${prompt.title}”`,
+          icon: 'eye',
+          ariaLabel: `Preview “${prompt.title}”`,
           size: 'sm',
-          className: 'icon-btn--danger',
-          onClick: () => confirmDelete(prompt),
+          onClick: () => openPreview(prompt),
         }),
       ];
+
+      if (!inProject) {
+        // Bundled prompts offer Duplicate instead of Edit, so the originals stay
+        // intact as a reference (UX-Spec §5.9).
+        actions.push(
+          isBundled
+            ? C.IconButton.create({
+                icon: 'copy',
+                ariaLabel: `Duplicate “${prompt.title}” to edit it`,
+                size: 'sm',
+                onClick: () => duplicatePrompt(prompt),
+              })
+            : C.IconButton.create({
+                icon: 'edit',
+                ariaLabel: `Edit “${prompt.title}”`,
+                size: 'sm',
+                onClick: () => openEditor(prompt),
+              }),
+          C.IconButton.create({
+            icon: 'trash',
+            ariaLabel: `Delete “${prompt.title}”`,
+            size: 'sm',
+            className: 'icon-btn--danger',
+            onClick: () => confirmDelete(prompt),
+          })
+        );
+      }
       actions.forEach((button) => button.setAttribute('title', button.getAttribute('aria-label')));
 
       return C.Card.create({
@@ -485,6 +569,18 @@
     }
 
     function buildEmptyState(total) {
+      // Inside a project the library is read-only, so point at where to add.
+      if (total === 0 && inProject) {
+        return C.EmptyState.create({
+          icon: 'copy',
+          title: 'No prompts yet',
+          description:
+            'Prompts are the messages you reuse — inquiry replies, questionnaires, ' +
+            'delivery notes. Add them in Workflow ▸ Prompt Library and they will ' +
+            'appear here, ready to copy with this project’s details filled in.',
+        });
+      }
+
       if (total === 0) {
         return C.EmptyState.create({
           icon: 'copy',
@@ -622,21 +718,35 @@
       });
       syncFavouritesButton();
 
-      return dom.el('div', { class: 'library__toolbar' }, [
-        dom.el('div', { class: 'projects__toolbar' }, [
-          controls.search,
-          controls.stage,
-          controls.favourites,
-          dom.el('div', { class: 'projects__toolbar-spacer' }),
+      const row = [
+        controls.search,
+        controls.stage,
+        controls.favourites,
+        dom.el('div', { class: 'projects__toolbar-spacer' }),
+      ];
+      if (!inProject) {
+        row.push(
           C.Button.create({
             label: 'New prompt',
             variant: 'primary',
             icon: 'plus',
             onClick: () => openEditor(null),
-          }),
-        ]),
-        buildChips(),
-      ]);
+          })
+        );
+      }
+
+      const children = [dom.el('div', { class: 'projects__toolbar' }, row), buildChips()];
+      if (inProject) {
+        children.unshift(
+          dom.el('p', {
+            class: 'library__note',
+            text:
+              'Your prompt library, filtered to this project’s stage. Copying fills ' +
+              'in the client name, dates and location from this project.',
+          })
+        );
+      }
+      return dom.el('div', { class: 'library__toolbar' }, children);
     }
 
     /* --------------------------------------------------------------------- */

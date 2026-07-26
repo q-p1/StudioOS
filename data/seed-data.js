@@ -303,6 +303,7 @@
       },
       {
         id: 'demo_project_nordgren',
+        resourceIds: ['demo_resource_contract_checklist', 'demo_resource_pricing_notes', 'demo_resource_lab_portal'],
         title: 'Nordgren Coffee — Autumn Campaign',
         clientName: 'Ellis Nordgren',
         clientEmail: 'ellis@nordgrencoffee.example',
@@ -327,6 +328,7 @@
       },
       {
         id: 'demo_project_ava_liam',
+        resourceIds: ['demo_resource_shoot_day_checklist', 'demo_resource_wedding_timeline', 'demo_resource_second_shooter', 'demo_resource_contract_template'],
         title: 'Ava & Liam — Wedding',
         clientName: 'Ava Bennett',
         clientEmail: 'ava.bennett@example.com',
@@ -362,6 +364,7 @@
       },
       {
         id: 'demo_project_marchetti',
+        resourceIds: ['demo_resource_shoot_day_checklist', 'demo_resource_client_faq'],
         title: 'The Marchetti Family — Autumn Portraits',
         clientName: 'Gio Marchetti',
         clientEmail: 'gio.marchetti@example.com',
@@ -385,6 +388,7 @@
       },
       {
         id: 'demo_project_sofia_marcus',
+        resourceIds: ['demo_resource_editing_workflow', 'demo_resource_backup_policy'],
         title: 'Sofia & Marcus — Engagement Session',
         clientName: 'Sofia Delgado',
         clientEmail: 'sofia.delgado@example.com',
@@ -526,6 +530,7 @@
       }),
       notes: p.notes,
       stageNotes: p.stageNotes || {},
+      resourceIds: p.resourceIds || [],
       isSample: true,
       createdAt: stamp(p.createdOffset, 10),
       updatedAt: stamp(Math.min(-1, p.createdOffset + Math.round(p.ageDays / 2)), 16),
@@ -872,6 +877,22 @@
         title: 'Shoot-day gear checklist',
         description: 'Pack list and pre-flight checks for session day.',
         category: 'checklists',
+        kind: 'checklist',
+        favorite: true,
+        items: [
+          'Two bodies, batteries charged (4+ spares)',
+          'Cards formatted, spares in the front pocket',
+          'Primary lenses cleaned; check the sensor for dust',
+          'Speedlight plus spare AAs',
+          'Reflector',
+          'Tripod if the venue is dark',
+          'Timeline printed and in the bag',
+          'Family-photo list',
+          'Venue contact number saved to the phone',
+          'Second shooter briefed',
+          'Water, food, comfortable shoes, rain shell',
+          'Back up both cards before leaving site',
+        ],
         note:
           'CAMERA\n- Two bodies, batteries charged (4+ spares)\n' +
           '- Cards formatted, spares in the front pocket\n' +
@@ -977,6 +998,29 @@
           'this.',
       },
       {
+        id: 'demo_resource_lab_portal',
+        title: 'Print lab ordering portal',
+        description: 'Where album and print orders are placed.',
+        category: 'personal',
+        kind: 'link',
+        link: 'https://portal.northlightlab.example/orders',
+        note:
+          'Account is under the studio email. Turnaround is 5 working days for prints, ' +
+          '3 weeks for albums. Order album proofs before promising a delivery date.',
+      },
+      {
+        id: 'demo_resource_contract_template',
+        title: 'Client agreement template (2026).docx',
+        description: 'The current contract template used for every booking.',
+        category: 'contracts',
+        kind: 'file',
+        link: '~/Studio/Admin/Contracts/client-agreement-2026.docx',
+        note:
+          'Reviewed by a lawyer in January 2026. Editable copy — duplicate it per ' +
+          'client rather than editing the original. A signed PDF of each contract is ' +
+          'filed alongside the project folder.',
+      },
+      {
         id: 'demo_resource_client_faq',
         title: 'Client FAQ answers',
         description: 'Stock answers to the questions that come up every time.',
@@ -998,6 +1042,20 @@
         title: 'Second shooter brief',
         description: 'What to send an assistant before a wedding.',
         category: 'checklists',
+        kind: 'checklist',
+        items: [
+          'Send the timeline with your arrival time (48 hours before)',
+          'Send addresses and parking notes',
+          'Confirm dress code: all black, comfortable shoes',
+          'Agree which cards to hand over and when',
+          'You cover the partner getting ready',
+          'Ceremony: stay at the back, longer lens, reaction shots',
+          'Family photos: gather people, do not shoot over my shoulder',
+          'Reception: candids and details while I cover the formal moments',
+          'Match my white balance preset',
+          'No posting before I do',
+          'Cards stay with me at the end of the night',
+        ],
         note:
           'SEND 48 HOURS BEFORE\n- Timeline with your arrival time\n' +
           '- Addresses and parking notes\n- Dress code (all black, comfortable)\n' +
@@ -1016,8 +1074,18 @@
       title: r.title,
       description: r.description,
       category: r.category,
+      // Most bundled resources are prose; a couple are checklists or links, so
+      // every resource type is represented in the demo workspace.
+      kind: r.kind || 'text',
       link: r.link || null,
       note: r.note || null,
+      items: (r.items || []).map((label, index) => ({
+        id: `${r.id}_item_${index + 1}`,
+        label,
+        order: index,
+      })),
+      favorite: !!r.favorite,
+      archived: false,
       source: CONTENT_SOURCE.BUNDLED,
       createdAt: created,
       updatedAt: created,

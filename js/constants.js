@@ -69,6 +69,19 @@
     { key: 'personal', name: 'Personal' },
   ].map(Object.freeze);
 
+  /**
+   * What a resource holds. Everything stays local: a `file` resource records
+   * where a file lives (name, path, details) rather than storing the file, since
+   * StudioOS has no filesystem access and does not store media (PRD NG9).
+   */
+  const RESOURCE_KINDS = [
+    { key: 'text', name: 'Reference text' },
+    { key: 'checklist', name: 'Checklist' },
+    { key: 'link', name: 'Link' },
+    { key: 'file', name: 'File reference' },
+    { key: 'note', name: 'Note' },
+  ].map(Object.freeze);
+
   /** Source of a prompt/resource: shipped with the app, or created by the user. */
   const CONTENT_SOURCE = {
     BUNDLED: 'bundled',
@@ -116,6 +129,7 @@
     PROJECT_TYPES,
     PROMPT_CATEGORIES,
     RESOURCE_CATEGORIES,
+    RESOURCE_KINDS,
     CONTENT_SOURCE: Object.freeze(CONTENT_SOURCE),
     THEME: Object.freeze(THEME),
     ROUTES: Object.freeze(ROUTES),

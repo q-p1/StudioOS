@@ -220,20 +220,32 @@
   }
 
   /**
-   * Substitute template tokens (e.g. "{{clientName}}") in prompt bodies with
-   * values from a data object (project + studio profile). This is DOMAIN logic
-   * tied to the Prompt feature and is intentionally NOT implemented in Phase 1.
+   * Substitute template tokens in a string (PRD FR-31).
    *
-   * @param {string} _text — template containing {{tokens}}
-   * @param {Object} _data — token → value map
+   * A token is `{{name}}`, tolerant of inner spacing (`{{ name }}`). Names are
+   * matched case-insensitively, and a name present in `values` is replaced with
+   * its value. Anything NOT in `values` is left exactly as written, so an unknown
+   * or mistyped token is never silently blanked — the user can see what happened.
+   *
+   * This function is deliberately generic: it knows nothing about projects. The
+   * caller supplies the value map (see StudioOS.projectShared.tokensFor).
+   *
+   * @param {string} text
+   * @param {Object} values — token name → replacement
    * @returns {string}
-   * @todo Phase 6 (Workflow / Prompts): implement token substitution per
-   *       UX-Spec §5.6 (FR-31). Unknown tokens should be left intact.
    */
-  function applyTokens(_text, _data) {
-    // TODO(phase-6): replace {{token}} occurrences using `_data`; leave unknown
-    // tokens untouched. Kept as a documented stub to lock the public signature.
-    throw new Error('StudioOS.utils.applyTokens() is not implemented yet (Phase 6).');
+  function applyTokens(text, values) {
+    if (typeof text !== 'string' || text === '') return text || '';
+    const map = Object.create(null);
+    Object.keys(values || {}).forEach((key) => {
+      const value = values[key];
+      if (value == null || value === '') return;
+      map[key.toLowerCase()] = String(value);
+    });
+    return text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name) => {
+      const replacement = map[String(name).toLowerCase()];
+      return replacement == null ? whole : replacement;
+    });
   }
 
   StudioOS.utils = {

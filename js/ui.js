@@ -33,10 +33,9 @@
    * realistic empty-state (`emptyTitle` + `emptyText`, and an optional disabled
    * `action`) so the shell reads like a real application rather than a mockup.
    *
-   * NOTE: per the Phase 2 brief the shell ships four modules — Dashboard,
-   * Projects, Workflow, Settings. `Resources` (present in the UX spec §2 and in
-   * StudioOS.constants.ROUTES) is intentionally omitted here; see the summary
-   * "to review" note.
+   * These are the five modules of the frozen UX spec (§2): Dashboard, Projects,
+   * Workflow, Resources, Settings. Resources was held back while it had nothing
+   * behind it and is restored now that the module exists.
    */
   const PAGES = [
     {
@@ -73,6 +72,18 @@
         'Save the emails, questionnaires, and posing cues you reuse — they’ll be ' +
         'one click away in every project.',
       action: 'New prompt',
+    },
+    {
+      id: 'resources',
+      label: 'Resources',
+      icon: 'book',
+      title: 'Resources',
+      subtitle: 'The reference material you reach for, shared across your projects.',
+      emptyTitle: 'No resources yet',
+      emptyText:
+        'Keep your checklists, contract terms, pricing notes and useful links here, ' +
+        'ready to link to any project.',
+      action: null,
     },
     {
       id: 'settings',

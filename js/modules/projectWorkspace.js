@@ -526,21 +526,6 @@
     ]);
   }
 
-  /** A placeholder panel that explains what the tab will do, and when. */
-  function buildPlaceholder(config) {
-    return dom.el('div', { class: 'tab-placeholder' }, [
-      C.EmptyState.create({
-        icon: config.icon,
-        title: config.title,
-        description: config.description,
-        action: dom.el('span', {
-          class: 'empty-state__hint',
-          text: 'Arriving in an upcoming release',
-        }),
-      }),
-    ]);
-  }
-
   function buildTabs(project, stages) {
     return C.Tabs.create({
       ariaLabel: 'Project sections',
@@ -574,43 +559,29 @@
             }),
         },
         {
+          // The prompt library itself, in browse mode: filtered to this project's
+          // stage, with placeholders filled in from the project when copying.
           id: 'templates',
           label: 'Templates',
           icon: 'copy',
+          cache: false,
           panel: () =>
-            buildPlaceholder({
-              icon: 'copy',
-              title: 'Reusable templates, in context',
-              description:
-                'The emails, questionnaires and posing cues you reuse will appear here, ' +
-                'filtered to the stage this project is in and ready to copy.',
-            }),
+            StudioOS.modules.promptLibrary.build({ project, onChanged: refreshHeader }),
         },
         {
           id: 'resources',
           label: 'Resources',
           icon: 'book',
+          cache: false,
           panel: () =>
-            buildPlaceholder({
-              icon: 'book',
-              title: 'Reference material for this shoot',
-              description:
-                'Guides, checklists and your own reference notes will be reachable from ' +
-                'the project you are working on.',
-            }),
+            StudioOS.modules.projectResources.build(project, { onChanged: refreshHeader }),
         },
         {
           id: 'notes',
           label: 'Notes',
           icon: 'note',
-          panel: () =>
-            buildPlaceholder({
-              icon: 'note',
-              title: 'A calm place for project notes',
-              description:
-                'Client preferences, ideas and reminders — written here, saved as you type, ' +
-                'and always with the project.',
-            }),
+          cache: false,
+          panel: () => StudioOS.modules.projectNotes.build(project, { onChanged: refreshHeader }),
         },
       ],
     });

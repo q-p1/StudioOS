@@ -71,6 +71,7 @@
   const PROJECT_STATUS_VALUES = Object.keys(PROJECT_STATUS).map((k) => PROJECT_STATUS[k]);
   const PROMPT_CATEGORY_KEYS = constants.PROMPT_CATEGORIES.map((c) => c.key);
   const RESOURCE_CATEGORY_KEYS = constants.RESOURCE_CATEGORIES.map((c) => c.key);
+  const RESOURCE_KIND_KEYS = constants.RESOURCE_KINDS.map((k) => k.key);
   const SOURCE_VALUES = [CONTENT_SOURCE.BUNDLED, CONTENT_SOURCE.USER];
   const THEME_VALUES = [THEME.SYSTEM, THEME.LIGHT, THEME.DARK];
 
@@ -174,6 +175,14 @@
       stageNotes: utils.isPlainObject(i.stageNotes) ? i.stageNotes : {},
 
       /**
+       * Ids of resources linked to this project. Resources themselves live in the
+       * shared `resources` collection — this is a reference list, so unlinking a
+       * resource here never deletes it, and editing the resource updates every
+       * project that links to it. Additive and defaulted: no migration needed.
+       */
+      resourceIds: (Array.isArray(i.resourceIds) ? i.resourceIds : []).map(str).filter(Boolean),
+
+      /**
        * Soft delete. Deleting a project stamps this timestamp instead of
        * removing the record, so nothing is ever destroyed by a stray click; the
        * record stays in storage (and in backups) and is simply hidden from every
@@ -208,7 +217,15 @@
     };
   }
 
-  /** @returns {Object} a Resource (reference entry). */
+  /**
+   * @returns {Object} a Resource (reference entry).
+   *
+   * Resources are SHARED: a project links to one by id, so editing the resource
+   * updates it everywhere and unlinking it from a project never deletes it.
+   *
+   * `kind`, `items`, `favorite` and `archived` are additive with defaults, so
+   * resources written before they existed need no migration.
+   */
   function createResource(input) {
     const i = input || {};
     const created = dateOrNull(i.createdAt) || nowIso();
@@ -217,8 +234,19 @@
       title: str(i.title),
       description: str(i.description),
       category: oneOf(i.category, RESOURCE_CATEGORY_KEYS, RESOURCE_CATEGORY_KEYS[0]),
+      /** What this resource holds: text | checklist | link | file | note. */
+      kind: oneOf(i.kind, RESOURCE_KIND_KEYS, i.link ? 'link' : 'text'),
       link: i.link == null || i.link === '' ? null : str(i.link),
       note: i.note == null || i.note === '' ? null : str(i.note),
+      /** Ordered lines, used by `checklist` resources. Reference only — no state. */
+      items: (Array.isArray(i.items) ? i.items : []).map((item, index) => ({
+        id: str(item && item.id) || utils.generateId('item'),
+        label: str(item && item.label != null ? item.label : item),
+        order: int(item && item.order, index),
+      })),
+      favorite: bool(i.favorite, false),
+      /** Archived resources stay in storage but leave the default library view. */
+      archived: bool(i.archived, false),
       source: oneOf(i.source, SOURCE_VALUES, CONTENT_SOURCE.USER),
       createdAt: created,
       updatedAt: dateOrNull(i.updatedAt) || created,

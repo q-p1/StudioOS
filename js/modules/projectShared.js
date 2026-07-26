@@ -104,6 +104,62 @@
   }
 
   /* ======================================================================= */
+  /* Prompt tokens                                                           */
+  /* ======================================================================= */
+
+  /**
+   * Values for the placeholders a prompt may contain, for one project.
+   *
+   * Several spellings map to the same value on purpose: the bundled prompts use
+   * camelCase (`{{clientName}}`) while people naturally write snake_case
+   * (`{{client_name}}`). Both resolve, so neither the shipped library nor a
+   * user's own wording has to change. Matching is case-insensitive
+   * (see utils.applyTokens), and anything unrecognised is left untouched.
+   *
+   * @param {Object} project
+   * @param {Array} [stages]
+   * @returns {Object} token name → value
+   */
+  function tokensFor(project, stages) {
+    const profile = storage.getStudioProfile();
+    const stage = stageFor(project.currentStage, stages || storage.getStages());
+    const shootDate = project.sessionDate
+      ? utils.formatDate(project.sessionDate, { day: 'numeric', month: 'long', year: 'numeric' })
+      : '';
+    const deliveryDate = project.deliveryDeadline
+      ? utils.formatDate(project.deliveryDeadline, { day: 'numeric', month: 'long', year: 'numeric' })
+      : '';
+
+    const values = {
+      clientName: project.clientName,
+      projectTitle: project.title,
+      projectName: project.title,
+      sessionDate: shootDate,
+      shootDate: shootDate,
+      deliveryDate: deliveryDate,
+      projectType: typeLabel(project),
+      location: project.location,
+      studioName: profile.studioName,
+      ownerName: profile.ownerName,
+      stageName: stage.name,
+    };
+
+    // snake_case aliases for the same values.
+    values.client_name = values.clientName;
+    values.project_title = values.projectTitle;
+    values.project_name = values.projectName;
+    values.session_date = values.sessionDate;
+    values.shoot_date = values.shootDate;
+    values.delivery_date = values.deliveryDate;
+    values.project_type = values.projectType;
+    values.studio_name = values.studioName;
+    values.owner_name = values.ownerName;
+    values.stage_name = values.stageName;
+
+    return values;
+  }
+
+  /* ======================================================================= */
   /* Data helper                                                             */
   /* ======================================================================= */
 
@@ -429,6 +485,7 @@
     progressOf,
     stageBadge,
     statusBadge,
+    tokensFor,
     tasksFromTemplates,
     openForm,
     duplicate,
