@@ -29,7 +29,7 @@
 (function (StudioOS) {
   'use strict';
 
-  const { dom, icons, storage, schema, constants, utils } = StudioOS;
+  const { dom, storage, schema, constants, utils } = StudioOS;
   const C = StudioOS.components;
   const { RESOURCE_CATEGORIES, RESOURCE_KINDS, CONTENT_SOURCE } = constants;
 

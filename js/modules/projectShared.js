@@ -17,6 +17,8 @@
  *
  * Public API: StudioOS.projectShared
  *   Display helpers : stageFor · typeLabel · stageBadge · statusBadge · progressOf
+ *   Rendering       : buildCard (list, workspace-adjacent views, Dashboard)
+ *   Tokens          : tokensFor
  *   Data helper     : tasksFromTemplates
  *   Actions         : openForm · duplicate · setArchived · confirmDelete
  *
@@ -157,6 +159,197 @@
     values.stage_name = values.stageName;
 
     return values;
+  }
+
+  /* ======================================================================= */
+  /* Project card                                                            */
+  /* ======================================================================= */
+
+  /*
+   * The card moved here in Phase 9, when the Dashboard became a third view
+   * needing it (the list and the Dashboard's "recent projects" row). Opening is
+   * always a router.navigate, so every card in the app produces a real URL and
+   * a real history entry — no view calls a renderer directly.
+   */
+
+  const CARD_DATE_OPTS = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
+
+  function cardDate(value) {
+    return utils.formatDate(value, CARD_DATE_OPTS) || '—';
+  }
+
+  function metaItem(iconName, text, title) {
+    return dom.el(
+      'span',
+      { class: 'project-card__meta-item', attrs: { title: title || null } },
+      [
+        dom.el('span', { html: StudioOS.icons.get(iconName, { size: 14 }) }),
+        dom.el('span', { text }),
+      ]
+    );
+  }
+
+  /**
+   * Quick actions. Each stops propagation so acting on a card never also opens
+   * it. Icon-only buttons carry both aria-label and title.
+   * @param {Object} project
+   * @param {Object} cb { onChanged(), onFlag(id) }
+   */
+  function buildCardActions(project, cb) {
+    const isArchived = project.status === PROJECT_STATUS.ARCHIVED;
+    const changed = typeof cb.onChanged === 'function' ? cb.onChanged : utils.noop;
+    const flag = typeof cb.onFlag === 'function' ? cb.onFlag : changed;
+
+    const buttons = [
+      C.IconButton.create({
+        icon: 'edit',
+        ariaLabel: `Edit ${project.title}`,
+        size: 'sm',
+        onClick: (event) => {
+          event.stopPropagation();
+          openForm(project, { onSaved: (saved) => flag(saved.id) });
+        },
+      }),
+      C.IconButton.create({
+        icon: 'copy',
+        ariaLabel: `Duplicate ${project.title}`,
+        size: 'sm',
+        onClick: (event) => {
+          event.stopPropagation();
+          duplicate(project, { onDone: (copy) => flag(copy.id) });
+        },
+      }),
+      C.IconButton.create({
+        icon: isArchived ? 'restore' : 'archive',
+        ariaLabel: `${isArchived ? 'Restore' : 'Archive'} ${project.title}`,
+        size: 'sm',
+        onClick: (event) => {
+          event.stopPropagation();
+          setArchived(project, !isArchived, { onDone: changed });
+        },
+      }),
+      C.IconButton.create({
+        icon: 'trash',
+        ariaLabel: `Delete ${project.title}`,
+        size: 'sm',
+        className: 'icon-btn--danger',
+        onClick: (event) => {
+          event.stopPropagation();
+          confirmDelete(project, {
+            onDeleted: changed,
+            onRestored: (record) => flag(record.id),
+          });
+        },
+      }),
+    ];
+
+    buttons.forEach((button) => {
+      // Native tooltip mirrors the accessible name — no extra listeners per card.
+      button.setAttribute('title', button.getAttribute('aria-label'));
+    });
+
+    return dom.el('div', { class: 'project-card__actions' }, buttons);
+  }
+
+  /** The reusable pieces of a card, arranged differently per layout. */
+  function buildCardParts(project, stages, options) {
+    const progress = progressOf(project, stages);
+
+    const heading = dom.el('div', { class: 'project-card__heading' }, [
+      dom.el('h3', { class: 'project-card__title', text: project.title }),
+      dom.el('p', {
+        class: 'project-card__client',
+        text: project.clientName
+          ? `${project.clientName} · ${typeLabel(project)}`
+          : typeLabel(project),
+      }),
+    ]);
+
+    const badges = dom.el(
+      'div',
+      { class: 'project-card__badges' },
+      [stageBadge(project, stages), statusBadge(project)].filter(Boolean)
+    );
+
+    const progressBlock = dom.el('div', { class: 'project-card__progress' }, [
+      dom.el('div', { class: 'project-card__progress-label' }, [
+        dom.el('span', { text: 'Progress' }),
+        dom.el('span', { text: `${progress.done}/${progress.total} tasks` }),
+      ]),
+      C.ProgressBar.create({
+        value: progress.percent,
+        label: `${project.title}: ${progress.percent}% of tasks complete`,
+      }),
+    ]);
+
+    const meta = dom.el('div', { class: 'project-card__meta' }, [
+      metaItem('calendar', cardDate(project.sessionDate), 'Shoot date'),
+      metaItem('restore', `Updated ${utils.formatAgo(project.updatedAt)}`, 'Last updated'),
+    ]);
+
+    return {
+      heading,
+      badges,
+      progressBlock,
+      meta,
+      actions: options.actions === false ? null : buildCardActions(project, options),
+    };
+  }
+
+  /**
+   * One project card.
+   * @param {Object} project
+   * @param {Array} stages
+   * @param {Object} [options]
+   *   layout='grid'|'list' · flagged=false · actions=true (false on the
+   *   Dashboard, which is a read-only overview) · onChanged() · onFlag(id)
+   */
+  function buildCard(project, stages, options) {
+    const o = options || {};
+    const parts = buildCardParts(project, stages, o);
+    const classes = ['project-card'];
+    if (o.layout === 'list') classes.push('project-card--list');
+    if (project.status !== PROJECT_STATUS.ACTIVE) classes.push('is-inactive');
+    if (o.flagged) classes.push('is-flagged');
+
+    const open = () => StudioOS.router.navigate('projects', { projectId: project.id });
+
+    const children =
+      o.layout === 'list'
+        ? [parts.heading, parts.badges, parts.progressBlock, parts.meta, parts.actions]
+        : [
+            dom.el('div', { class: 'project-card__head' }, [parts.heading, parts.actions]),
+            parts.badges,
+            parts.progressBlock,
+            parts.meta,
+          ];
+
+    const card = dom.el(
+      'article',
+      {
+        class: classes.join(' '),
+        dataset: { projectId: project.id },
+        // The whole card opens the project; the quick actions above opt out by
+        // stopping propagation.
+        attrs: { role: 'button', tabindex: '0', 'aria-label': `Open ${project.title}` },
+        on: {
+          click: (event) => {
+            if (event.target.closest('.project-card__actions')) return;
+            open();
+          },
+          keydown: (event) => {
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            // Let the action buttons handle their own keys.
+            if (event.target !== card) return;
+            event.preventDefault();
+            open();
+          },
+        },
+      },
+      children.filter(Boolean)
+    );
+
+    return card;
   }
 
   /* ======================================================================= */
@@ -483,6 +676,7 @@
     stageFor,
     typeLabel,
     progressOf,
+    buildCard,
     stageBadge,
     statusBadge,
     tokensFor,

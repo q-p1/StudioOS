@@ -10,6 +10,8 @@
  *     title,
  *     description?,
  *     action?,        // HTMLElement | HTMLElement[] placed in the action slot
+ *     compact?,       // tighter spacing + title as a <p>, for nesting inside a
+ *                     // section card that already carries the heading
  *     className?
  *   }
  *
@@ -35,12 +37,21 @@
   function create(options) {
     const o = options || {};
     const classes = ['empty-state'];
+    if (o.compact) classes.push('empty-state--compact');
     if (o.className) classes.push(o.className);
 
     const children = [];
     const ic = iconNode(o.icon);
     if (ic) children.push(ic);
-    if (o.title) children.push(dom.el('h2', { class: 'empty-state__title', text: o.title }));
+    if (o.title) {
+      // A compact empty state sits INSIDE a titled section card, so its title is
+      // a paragraph rather than a second heading at the same level — otherwise
+      // the document grows a duplicate <h2> that screen readers announce as a
+      // new section.
+      children.push(
+        dom.el(o.compact ? 'p' : 'h2', { class: 'empty-state__title', text: o.title })
+      );
+    }
     if (o.description) {
       children.push(dom.el('p', { class: 'empty-state__text', text: o.description }));
     }

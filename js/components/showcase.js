@@ -4,10 +4,10 @@
  * A hidden internal gallery that renders every component and its states, for
  * development and visual QA. It is NOT part of the product.
  *
- * Activation: open the app with `?components` in the URL (query string chosen
- * over a hash so it never collides with the hash router added in Phase 4), e.g.
+ * Activation: open the app with `?components` in the URL, e.g.
  *   index.html?components
- * A `#components` hash is also accepted as a convenience.
+ * A query parameter is used rather than a hash because the hash belongs to the
+ * router (see isRequested below).
  *
  * Loaded LAST. When activated it replaces the (already-mounted) shell in #app
  * with the showcase and lazy-loads its own stylesheet — so nothing here affects
@@ -21,11 +21,16 @@
   const { dom } = StudioOS;
   const C = StudioOS.components;
 
+  /**
+   * Opened with `index.html?components` only.
+   *
+   * The `#components` form was retired in Phase 9: the router now owns the URL
+   * fragment, and it rewrites anything it does not recognise to the default
+   * route before this file runs. A query parameter sits outside the router's
+   * namespace, so it cannot be clobbered.
+   */
   function isRequested() {
-    return (
-      /(^|[?&])components($|[=&])/.test(window.location.search) ||
-      window.location.hash.replace('#', '') === 'components'
-    );
+    return /(^|[?&])components($|[=&])/.test(window.location.search);
   }
 
   function injectStyles() {

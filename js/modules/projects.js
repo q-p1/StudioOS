@@ -7,15 +7,17 @@
  *   LIST      — find and manage every client project (this file)
  *   WORKSPACE — one project in depth (js/modules/projectWorkspace.js)
  *
- * Swapping views here rather than through the router keeps this phase free of
- * routing: opening a project is a local view change. When routing arrives it can
- * call the same two functions.
+ * Which of the two is showing is decided by the URL, not by this module: the
+ * router resolves `#/projects[/<id>[/<tab>]]` and calls `render(params)`. A
+ * click's only job is to navigate. That is what makes Back, Forward, refresh and
+ * deep links work without this module tracking history itself.
  *
  * ARCHITECTURE
  *   - All reads and writes go through StudioOS.storage. No localStorage here.
  *   - All UI is composed from StudioOS.components. No bespoke widgets.
- *   - Project actions (create / edit / duplicate / archive / delete) come from
- *     StudioOS.projectShared, so the list and the workspace behave identically.
+ *   - Project actions (create / edit / duplicate / archive / delete) and the
+ *     project card come from StudioOS.projectShared, so the list, the workspace
+ *     and the Dashboard behave and look identically.
  *   - View state (search text, filters, sort, layout) is deliberately EPHEMERAL
  *     module state: it resets when the app restarts. Persisting it would mean
  *     writing user preferences, which belongs to Settings.
@@ -25,8 +27,9 @@
  *     filter change, so typing in the search field cannot lose focus.
  *
  * Public API: StudioOS.modules.projects
- *   - mount(container) — build the module into a page body (called once)
- *   - render()         — refresh the current view (called when the page is shown)
+ *   - mount(container)  — take the page body (called once by the UI layer)
+ *   - render(params)    — show the view the URL asks for: the list, or one
+ *                         project's workspace on a given tab
  *
  * @see docs/UX-Spec.md §5.3 (Projects list), §5.4 (New project modal)
  * @see docs/PRD.md FR-11…FR-18
@@ -34,7 +37,7 @@
 (function (StudioOS) {
   'use strict';
 
-  const { dom, icons, storage, constants, utils } = StudioOS;
+  const { dom, storage, constants, utils } = StudioOS;
   const C = StudioOS.components;
   const shared = StudioOS.projectShared;
   const { PROJECT_STATUS } = constants;
@@ -55,8 +58,6 @@
     { value: 'created', label: 'Date created' },
   ];
 
-  const CARD_DATE_OPTS = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' };
-
   /** Ephemeral view state (see ARCHITECTURE note above). */
   const view = {
     layout: 'grid',
@@ -76,6 +77,13 @@
   let layoutButtons = [];
   /** id of a project to highlight briefly after it changes. */
   let flaggedId = null;
+  /** id of the project the workspace is currently showing (null on the list). */
+  let openProjectId = null;
+  /**
+   * A card to highlight the next time the list is shown — set when leaving the
+   * workspace. Ephemeral presentation sugar, so it stays out of the URL.
+   */
+  let pendingFlagId = null;
 
   /* ======================================================================= */
   /* Selecting, filtering, sorting                                           */
@@ -143,165 +151,6 @@
       list = list.filter((project) => matchesQuery(project, needle));
     }
     return sortProjects(list);
-  }
-
-  /* ======================================================================= */
-  /* Card                                                                    */
-  /* ======================================================================= */
-
-  function cardDate(value) {
-    return utils.formatDate(value, CARD_DATE_OPTS) || '—';
-  }
-
-  function metaItem(iconName, text, title) {
-    return dom.el(
-      'span',
-      { class: 'project-card__meta-item', attrs: { title: title || null } },
-      [dom.el('span', { html: icons.get(iconName, { size: 14 }) }), dom.el('span', { text })]
-    );
-  }
-
-  /**
-   * Quick actions. Each stops propagation so acting on a card never also opens
-   * it. Icon-only buttons carry both aria-label and title.
-   */
-  function buildActions(project) {
-    const isArchived = project.status === PROJECT_STATUS.ARCHIVED;
-    const refresh = () => renderResults();
-
-    const buttons = [
-      C.IconButton.create({
-        icon: 'edit',
-        ariaLabel: `Edit ${project.title}`,
-        size: 'sm',
-        onClick: (event) => {
-          event.stopPropagation();
-          shared.openForm(project, { onSaved: (saved) => flagAndRender(saved.id) });
-        },
-      }),
-      C.IconButton.create({
-        icon: 'copy',
-        ariaLabel: `Duplicate ${project.title}`,
-        size: 'sm',
-        onClick: (event) => {
-          event.stopPropagation();
-          shared.duplicate(project, { onDone: (copy) => flagAndRender(copy.id) });
-        },
-      }),
-      C.IconButton.create({
-        icon: isArchived ? 'restore' : 'archive',
-        ariaLabel: `${isArchived ? 'Restore' : 'Archive'} ${project.title}`,
-        size: 'sm',
-        onClick: (event) => {
-          event.stopPropagation();
-          shared.setArchived(project, !isArchived, { onDone: refresh });
-        },
-      }),
-      C.IconButton.create({
-        icon: 'trash',
-        ariaLabel: `Delete ${project.title}`,
-        size: 'sm',
-        className: 'icon-btn--danger',
-        onClick: (event) => {
-          event.stopPropagation();
-          shared.confirmDelete(project, {
-            onDeleted: refresh,
-            onRestored: (record) => flagAndRender(record.id),
-          });
-        },
-      }),
-    ];
-
-    buttons.forEach((button) => {
-      // Native tooltip mirrors the accessible name — no extra listeners per card.
-      button.setAttribute('title', button.getAttribute('aria-label'));
-    });
-
-    return dom.el('div', { class: 'project-card__actions' }, buttons);
-  }
-
-  /** The reusable pieces of a card, arranged differently per layout. */
-  function buildCardParts(project, stages) {
-    const progress = shared.progressOf(project, stages);
-
-    const heading = dom.el('div', { class: 'project-card__heading' }, [
-      dom.el('h3', { class: 'project-card__title', text: project.title }),
-      dom.el('p', {
-        class: 'project-card__client',
-        text: project.clientName
-          ? `${project.clientName} · ${shared.typeLabel(project)}`
-          : shared.typeLabel(project),
-      }),
-    ]);
-
-    const badges = dom.el(
-      'div',
-      { class: 'project-card__badges' },
-      [shared.stageBadge(project, stages), shared.statusBadge(project)].filter(Boolean)
-    );
-
-    const progressBlock = dom.el('div', { class: 'project-card__progress' }, [
-      dom.el('div', { class: 'project-card__progress-label' }, [
-        dom.el('span', { text: 'Progress' }),
-        dom.el('span', { text: `${progress.done}/${progress.total} tasks` }),
-      ]),
-      C.ProgressBar.create({
-        value: progress.percent,
-        label: `${project.title}: ${progress.percent}% of tasks complete`,
-      }),
-    ]);
-
-    const meta = dom.el('div', { class: 'project-card__meta' }, [
-      metaItem('calendar', cardDate(project.sessionDate), 'Shoot date'),
-      metaItem('restore', `Updated ${utils.formatAgo(project.updatedAt)}`, 'Last updated'),
-    ]);
-
-    return { heading, badges, progressBlock, meta, actions: buildActions(project) };
-  }
-
-  function buildCard(project, stages, layout) {
-    const parts = buildCardParts(project, stages);
-    const classes = ['project-card'];
-    if (layout === 'list') classes.push('project-card--list');
-    if (project.status !== PROJECT_STATUS.ACTIVE) classes.push('is-inactive');
-    if (project.id === flaggedId) classes.push('is-flagged');
-
-    const children =
-      layout === 'list'
-        ? [parts.heading, parts.badges, parts.progressBlock, parts.meta, parts.actions]
-        : [
-            dom.el('div', { class: 'project-card__head' }, [parts.heading, parts.actions]),
-            parts.badges,
-            parts.progressBlock,
-            parts.meta,
-          ];
-
-    const card = dom.el(
-      'article',
-      {
-        class: classes.join(' '),
-        dataset: { projectId: project.id },
-        // The whole card opens the project; the quick actions above opt out by
-        // stopping propagation.
-        attrs: { role: 'button', tabindex: '0', 'aria-label': `Open ${project.title}` },
-        on: {
-          click: (event) => {
-            if (event.target.closest('.project-card__actions')) return;
-            showWorkspace(project.id);
-          },
-          keydown: (event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            // Let the action buttons handle their own keys.
-            if (event.target !== card) return;
-            event.preventDefault();
-            showWorkspace(project.id);
-          },
-        },
-      },
-      children
-    );
-
-    return card;
   }
 
   /* ======================================================================= */
@@ -508,7 +357,16 @@
     const container = dom.el('div', {
       class: view.layout === 'grid' ? 'projects__grid' : 'projects__list',
     });
-    list.forEach((project) => container.append(buildCard(project, stages, view.layout)));
+    list.forEach((project) =>
+      container.append(
+        shared.buildCard(project, stages, {
+          layout: view.layout,
+          flagged: project.id === flaggedId,
+          onChanged: renderResults,
+          onFlag: flagAndRender,
+        })
+      )
+    );
     resultsEl.append(container);
   }
 
@@ -533,8 +391,16 @@
   }
 
   /* ======================================================================= */
-  /* Views                                                                   */
+  /* Views — driven by the URL, never by a click                              */
   /* ======================================================================= */
+
+  /*
+   * Phase 9 made this module route-driven. `showList` and `showWorkspace` are
+   * no longer called by clicks; they are called by `render(params)` when the
+   * router resolves `#/projects[/<id>[/<tab>]]`. A click's only job is to
+   * navigate, which is why Back and Forward work without this module tracking
+   * history itself.
+   */
 
   /** Show the project list. Pass an id to highlight that card on arrival. */
   function showList(flagId) {
@@ -551,36 +417,79 @@
     flagAndRender(flagId);
   }
 
-  /** Open one project in the workspace view. */
-  function showWorkspace(projectId) {
+  /** Open one project in the workspace view, optionally on a given tab. */
+  function showWorkspace(projectId, tab) {
+    const alreadyOpen = currentView === 'workspace' && openProjectId === projectId;
     currentView = 'workspace';
+    openProjectId = projectId;
     summaryEl = null;
     resultsEl = null;
+
+    // Switching tabs inside the project the user is already looking at must not
+    // rebuild the workspace — that would lose scroll position and focus.
+    if (alreadyOpen) {
+      StudioOS.modules.projectWorkspace.setTab(tab);
+      return;
+    }
+
     StudioOS.modules.projectWorkspace.render(pageContainer, projectId, {
-      onBack: (id) => showList(id),
+      initialTab: tab,
+      onBack: (id) => {
+        pendingFlagId = id || null;
+        StudioOS.router.navigate('projects');
+      },
+      // Tab changes are reflected in the URL so a project tab can be deep-linked
+      // and restored on refresh. `replace` keeps tab-flipping out of history.
+      onTabChanged: (tabId) =>
+        StudioOS.router.replace('projects', { projectId: projectId, tab: tabId }),
       // The list is rebuilt from storage whenever it is shown, so a change made
-      // in the workspace needs no extra work here.
+      // in the workspace needs no extra work here. Deleting routes through
+      // onBack, so it needs no separate callback.
       onChanged: utils.noop,
     });
   }
 
   /**
-   * Build the module into a container (the Projects page body).
+   * Build the module into a container (the Projects page body). The router
+   * decides which view to show immediately afterwards, so nothing is drawn here.
    * @param {HTMLElement} container
    */
   function mount(container) {
     if (!container) return;
     pageContainer = container;
-    showList();
   }
 
   /**
-   * Refresh whatever view is showing. Called by the UI layer when the Projects
-   * page is displayed again; the workspace keeps its place rather than throwing
-   * the user back to the list.
+   * Show the view the URL asks for.
+   * @param {Object} [params] { projectId?, tab? }
    */
-  function render() {
-    if (currentView === 'workspace') return;
+  function render(params) {
+    if (!pageContainer) return;
+    const p = params || {};
+
+    if (p.projectId) {
+      // A link to a project that no longer exists falls back to the list rather
+      // than rendering an error screen.
+      if (storage.get('projects', p.projectId)) {
+        showWorkspace(p.projectId, p.tab);
+        return;
+      }
+      StudioOS.router.replace('projects');
+      return;
+    }
+
+    openProjectId = null;
+    const flag = pendingFlagId;
+    pendingFlagId = null;
+
+    if (currentView !== 'list' || !resultsEl) {
+      showList(flag);
+      return;
+    }
+    if (flag) {
+      flagAndRender(flag);
+      return;
+    }
     renderResults();
   }
 

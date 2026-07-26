@@ -18,6 +18,31 @@
     <link rel="icon" type="image/svg+xml" href="assets/icons/favicon.svg" />
 
     <!--
+      PRE-PAINT THEME. This is the one piece of inline script in the app, and it
+      earns its place: the scripts at the end of <body> can run AFTER the browser
+      has already painted, so a user who chose Dark while their OS is Light would
+      see a white flash on every load. Setting data-theme here, before the
+      stylesheets are applied, removes that.
+
+      js/theme.js remains the authority — it owns the modes, the persistence and
+      the system-preference listener. This only reads the value theme.js wrote and
+      puts it on the document, so the duplication is a single attribute, not
+      logic. Keep the storage key in step with config.themeStorageKey.
+    -->
+    <script>
+      (function () {
+        try {
+          var mode = window.localStorage.getItem('studioos:theme');
+          if (mode === 'light' || mode === 'dark') {
+            document.documentElement.setAttribute('data-theme', mode);
+          }
+        } catch (e) {
+          /* Blocked storage just means the system preference decides. */
+        }
+      })();
+    </script>
+
+    <!--
       Stylesheet layers, linked in cascade order (see css/style.css for the
       layering contract). Explicit <link> tags are used instead of CSS @import
       so every layer loads reliably under the file:// protocol.
@@ -66,11 +91,14 @@
       used instead of ES modules (ES modules are blocked under file://).
 
       Load order matters:
-        config → constants → utils → data layer → router → icons
-        → dom → component library → ui → app → showcase
+        config → constants → utils → data layer → theme → router → icons
+        → dom → component library → feature modules → keyboard → ui → app
+        → showcase
 
       Data layer: schema (model) → migrations → seed-data → backup → storage.
-      The storage service is the only module that touches localStorage.
+      The storage service is the only module that writes application data to
+      localStorage; theme.js mirrors the one theme value so the first paint can
+      be correct before the store hydrates (documented in js/theme.js).
     -->
     <script src="js/config.js"></script>
     <script src="js/constants.js"></script>
@@ -82,6 +110,7 @@
     <script src="js/backup.js"></script>
     <script src="js/storage.js"></script>
 
+    <script src="js/theme.js"></script>
     <script src="js/router.js"></script>
     <script src="js/icons.js"></script>
 
@@ -117,7 +146,13 @@
     <script src="js/modules/promptLibrary.js"></script>
     <script src="js/modules/workflow.js"></script>
     <script src="js/modules/resources.js"></script>
+    <script src="js/modules/dashboard.js"></script>
+    <!-- settingsData before settings: the page reads the flows at load time. -->
+    <script src="js/modules/settingsData.js"></script>
+    <script src="js/modules/settings.js"></script>
+    <script src="js/modules/commandPalette.js"></script>
 
+    <script src="js/keyboard.js"></script>
     <script src="js/ui.js"></script>
     <script src="js/app.js"></script>
     <!-- Dev-only component showcase (activated with ?components); loaded last so

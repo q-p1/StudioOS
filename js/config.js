@@ -27,8 +27,8 @@
     /** Human-readable product name. */
     appName: 'StudioOS',
 
-    /** Application version (semver). Pre-1.0 while under construction. */
-    version: '0.1.0',
+    /** Application version (semver). */
+    version: '1.0.0',
 
     /**
      * Schema version of the persisted data envelope. Incremented only when the
@@ -52,14 +52,18 @@
     autosaveDebounceMs: 300,
 
     /**
-     * Debug flag. When true, the app may emit console diagnostics.
-     * TODO(release): set to false (or wire to a build/env switch) before selling.
+     * Diagnostics switch, OFF for release. When true, layers that catch an error
+     * they deliberately swallow will also log it, which is useful while
+     * developing and noise for a customer. There is no build step to strip
+     * logging, so this flag is the mechanism: flip it to true locally, never in
+     * a shipped copy. Nothing about the app's behaviour depends on it.
      */
-    debug: true,
+    debug: false,
 
     /**
-     * Feature flags for progressively enabling functionality across phases.
-     * Empty in Phase 1. TODO(future): populate as features land.
+     * Feature flags. Intentionally empty: every feature in the frozen PRD is
+     * shipped and unconditional, so there is nothing to gate. Kept as the seam
+     * for anything added after 1.0.
      */
     featureFlags: Object.freeze({}),
 

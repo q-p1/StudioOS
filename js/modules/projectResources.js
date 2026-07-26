@@ -21,7 +21,7 @@
 (function (StudioOS) {
   'use strict';
 
-  const { dom, storage, constants, utils } = StudioOS;
+  const { dom, storage, constants } = StudioOS;
   const C = StudioOS.components;
   const shared = StudioOS.resourceShared;
   const { RESOURCE_CATEGORIES } = constants;

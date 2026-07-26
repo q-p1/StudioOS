@@ -27,11 +27,25 @@
   const { dom } = StudioOS;
   const C = StudioOS.components;
 
+  /** Tab ids, which double as the `#/workflow/<tab>` URL segment. */
+  const TAB_IDS = ['pipeline', 'prompts'];
+
   let tabsEl = null;
+  let activeTabId = 'pipeline';
+  /** Suppresses the URL echo while a tab is activated programmatically. */
+  let syncingTab = false;
 
   function buildTabs() {
     return C.Tabs.create({
       ariaLabel: 'Workflow sections',
+      activeId: activeTabId,
+      onChange: (id) => {
+        activeTabId = id;
+        if (syncingTab) return;
+        // Keep the URL honest so a tab can be deep-linked and survives refresh.
+        // `replace`, so flipping tabs does not fill up the Back button.
+        StudioOS.router.replace('workflow', { tab: id });
+      },
       tabs: [
         {
           id: 'pipeline',
@@ -73,13 +87,24 @@
   function mount(container) {
     if (!container) return;
     dom.clear(container);
+    syncingTab = true;
     tabsEl = buildTabs();
+    syncingTab = false;
     container.append(dom.el('div', { class: 'workflow-page' }, [tabsEl]));
   }
 
-  /** Rebuild the active tab so it reflects any change made elsewhere. */
-  function render() {
-    if (tabsEl) tabsEl.setActive(tabsEl.getActive());
+  /**
+   * Show the tab the URL asks for and rebuild it, so it reflects any change made
+   * elsewhere. Both panels are `cache: false`, so re-activating is the refresh.
+   * @param {Object} [params] { tab? }
+   */
+  function render(params) {
+    if (!tabsEl) return;
+    const requested = params && params.tab;
+    const id = TAB_IDS.indexOf(requested) === -1 ? tabsEl.getActive() : requested;
+    syncingTab = true;
+    tabsEl.setActive(id);
+    syncingTab = false;
   }
 
   StudioOS.modules = StudioOS.modules || {};

@@ -24,11 +24,16 @@ The five top-level modules are **Dashboard · Projects · Workflow · Resources 
 Settings**. (The Prompt Library is merged into Workflow so prompt templates are
 contextual to the current stage.)
 
-**Current status: Phase 4 — persistence engine complete.** The application shell,
-design system, reusable component library, and the full data layer (schema,
-storage service, validation, migrations, export/import, demo workspace) are in
-place. Feature screens — projects, workflow, dashboard, resources, settings —
-arrive in the phases that follow.
+**Current status: v1.0.0 — release candidate.** Every screen in the frozen PRD is
+built and wired: Dashboard, Projects (list + workspace with five tabs), the
+eight-stage Workflow engine, the Pipeline and Prompt Library, Resources, and
+Settings with working backup, restore and reset. Routing, theming, the command
+palette and the keyboard map are complete.
+
+### Running it
+
+Open `index.html` in a browser. That is the whole procedure — there is no build
+step, no install, no server, and no configuration. The folder is the product.
 
 ## Architecture
 
@@ -36,23 +41,25 @@ arrive in the phases that follow.
 
 ```
 StudioOS/
-├── index.html              # Application shell (root container only)
+├── index.html              # The app: root container + ordered script/style tags
 ├── README.md               # This file
 ├── LICENSE                 # Proprietary license (placeholder — see OQ-13)
 ├── .gitignore
 │
 ├── assets/
-│   ├── icons/              # favicon.svg + sprite.svg (local SVG icons)
-│   ├── images/            # bundled imagery (empty in Phase 1)
-│   └── fonts/             # self-hosted fonts if adopted (empty in Phase 1)
+│   ├── icons/              # favicon.svg (runtime icons are inline, see icons.js)
+│   ├── images/             # bundled imagery (none needed)
+│   └── fonts/              # self-hosted fonts if adopted (system stack is used)
 │
 ├── css/                    # Stylesheet layers, linked in cascade order
 │   ├── reset.css           #   1. normalize browser defaults
 │   ├── variables.css       #   2. design tokens (colors/type/spacing/…)
 │   ├── style.css           #   3. global base element styles
 │   ├── layout.css          #   4. app-frame scaffolding
-│   ├── components.css      #   5. component styles (populated Phase 2)
-│   └── utilities.css       #   6. single-purpose helpers (loaded last)
+│   ├── components.css      #   5. component styles
+│   ├── modules.css         #   6. feature screen styles
+│   ├── utilities.css       #   7. single-purpose helpers (loaded last)
+│   └── showcase.css        #   dev-only, lazy-loaded by ?components
 │
 ├── js/                     # Namespaced module layers, loaded in dep order
 │   ├── config.js           # immutable runtime config (creates namespace)
@@ -62,12 +69,29 @@ StudioOS/
 │   ├── migrations.js       # versioned schema migration chain (v1→v2→…)
 │   ├── backup.js           # export/import engine (validate, migrate, merge)
 │   ├── storage.js          # THE storage service (only localStorage consumer)
-│   ├── router.js           # hash router interface (not yet implemented)
+│   ├── theme.js            # light/dark/system: apply, persist, follow the OS
+│   ├── router.js           # hash router — decides which screen is showing
 │   ├── icons.js            # inline SVG icon set
 │   ├── components/         # reusable UI component library + dev showcase
-│   ├── ui.js               # app shell + overlay hosts
+│   ├── keyboard.js         # global shortcuts + the ? cheat sheet
+│   ├── ui.js               # app shell + the module attachment seam
 │   ├── app.js              # bootstrap / composition root (entry point)
-│   └── modules/            # one feature module per route (future)
+│   └── modules/            # one feature module per screen
+│       ├── dashboard.js            # the daily home
+│       ├── projects.js             # list ⇄ workspace, route-driven
+│       ├── projectShared.js        #   card, form and actions shared by 3 views
+│       ├── projectWorkspace.js     #   one project, five tabs
+│       ├── projectWorkflow.js      #   the eight-stage engine
+│       ├── projectResources.js     #   linked resources
+│       ├── projectNotes.js         #   free-form notes
+│       ├── workflow.js             # Pipeline + Prompt Library tabs
+│       ├── workflowPipeline.js     #   stages and task templates
+│       ├── promptLibrary.js        #   prompts (library + project modes)
+│       ├── resources.js            # the shared reference library
+│       ├── resourceShared.js       #   resource card, editor and actions
+│       ├── settings.js             # profile, appearance, preferences, data, about
+│       ├── settingsData.js         #   export / import / reset flows
+│       └── commandPalette.js       # Cmd/Ctrl-K
 │
 ├── data/
 │   └── seed-data.js        # demo workspace (embedded as JS, never fetched)
@@ -111,13 +135,16 @@ mechanical.
 | Schema | `schema.js` | The data model: record factories, validation, normalization, derived progress. Pure — no I/O. |
 | Migrations | `migrations.js` | One-step-at-a-time schema upgrades so future releases never break saved data. |
 | Backup | `backup.js` | Export/import engine: serialize, parse, validate, migrate, detect conflicts, merge. |
-| Storage | `storage.js` | **The** storage service. The only module that touches `localStorage`; everything else goes through it. |
+| Storage | `storage.js` | **The** storage service for application data. Everything else goes through it — no feature reads or writes `localStorage`. |
 | Seed data | `data/seed-data.js` | The demo workspace applied on first run (embedded as JS so it works from `file://`). |
 | Icons | `icons.js` | Inline SVG icon set (no external sprite — blocked under `file://`). |
+| Theme | `theme.js` | Light / dark / follow-system: applies, persists, and watches the OS preference. Runs before the first paint. |
+| Router | `router.js` | Hash routing (`#/projects/<id>/<tab>`). The single decider of which screen is showing. |
 | Components | `components/*` | Reusable UI library (button, input, card, modal, toast…) + dev-only showcase. |
-| UI | `ui.js` | App shell (sidebar/header/main) and overlay hosts. |
-| App | `app.js` | Composition root: initializes storage, mounts the shell, starts the app. |
-| Modules | `modules/*` | One feature module per route (future). See `js/modules/README.md`. |
+| Keyboard | `keyboard.js` | One global shortcut listener, and the source of truth for the `?` cheat sheet. |
+| UI | `ui.js` | App shell (sidebar/header/main) and the seam where modules attach their screens. |
+| App | `app.js` | Composition root: theme, storage, shell, routes, shortcuts — in that order. |
+| Modules | `modules/*` | One feature module per screen. See `js/modules/README.md`. |
 
 ### Data layer
 
@@ -129,6 +156,10 @@ and imported.
 
 - **One access boundary.** Features call `StudioOS.storage.*` and never
   `localStorage` directly, so the engine can change without touching callers.
+  There is exactly one documented exception: the chosen theme is mirrored to its
+  own key so the first paint is correct before the store hydrates (`js/theme.js`
+  and the pre-paint script in `index.html` explain why). It is a cache of
+  `settings.theme`, never the authority, and holds a single enum value.
 - **Versioned + migratable.** The envelope carries a schema `version`; older data
   is upgraded through a migration chain before use.
 - **Validated.** Imports are parsed, validated, migrated and normalized before
@@ -143,9 +174,39 @@ and imported.
 
 Stylesheets are linked individually in `index.html` (not via `@import`) for
 reliable `file://` loading, in cascade order: **reset → variables → style →
-layout → components → utilities**. Every value derives from the design tokens in
-`variables.css`; components and pages never hard-code raw colors, spacing, or
-sizes.
+layout → components → modules → utilities**. Every value derives from the design
+tokens in `variables.css`; components and pages never hard-code raw colors,
+spacing, or sizes.
+
+### Routing
+
+Hash-based, because the History API's clean paths do not work under `file://`.
+The URL is the app's shared state: a click calls `router.navigate()`, which
+changes the hash, and the resulting `hashchange` renders. Back, Forward, refresh
+and deep links all enter through that same door, so history can never disagree
+with the screen — and no event bus is needed.
+
+```
+#/dashboard
+#/projects                    the list
+#/projects/<id>               one project's workspace
+#/projects/<id>/<tab>         a specific tab (overview|workflow|templates|resources|notes)
+#/workflow[/pipeline|prompts]
+#/resources
+#/settings[/<section>]
+```
+
+Unrecognized routes are replaced with `#/dashboard`, so a stale link cannot leave
+the app on a blank screen.
+
+### Keyboard
+
+`?` opens the full list in the app. `G` then `D/P/W/R/S` jumps between modules,
+`Cmd/Ctrl-K` opens the command palette, `N` creates, `/` focuses the current
+screen's search, `1`–`5` switch project tabs, `Esc` closes or goes back. Bare
+letters are suppressed while a text field has focus, so shortcuts never eat what
+you are typing. `js/keyboard.js` holds both the handler and the cheat-sheet
+table, so the documentation cannot drift from the behaviour.
 
 ## Browser support
 
@@ -162,8 +223,7 @@ it is disabled).
 - **Offline and private by default.** No runtime network requests of any kind
   (no CDNs, fonts, analytics, or APIs). All data stays on-device.
 - **Tokens first.** One design system drives everything; no magic numbers.
-- **Small, single-responsibility modules** with documented public APIs and
-  explicit `TODO(phase-N)` markers for future work.
+- **Small, single-responsibility modules** with documented public APIs.
 - **Trust and reversibility.** Autosave everywhere; destructive actions always
   confirm; nothing is ever silently lost.
 - **Craft.** Calm, fast, keyboard-friendly, minimal — the bar set by the PRD and
@@ -178,26 +238,40 @@ it is disabled).
   manual JSON **export/import** (browser storage is path-scoped, so exports are
   the supported backup/migration mechanism).
 
-## Future build phases
+## Distribution
 
-Phase 1 (this) establishes the foundation. Subsequent phases build features on
-top of it **strictly within the frozen PRD scope** — no new product scope is
-introduced.
+The shipped artifact is this folder, zipped. To package a release:
+
+1. Confirm `js/config.js` has `debug: false` and the intended `version`.
+2. Include everything except `.git/`, `.gitignore`, and `docs/` if the internal
+   specifications are not for customers.
+3. Verify by extracting elsewhere and opening `index.html` — no build, no server.
+
+`docs/` holds the internal PRD and UX specification. `?components` opens a
+developer-only component gallery; it is inert without that query parameter and
+harmless to ship.
+
+Data lives in the browser's storage for the path the app is opened from, so it
+does **not** travel with the folder. Backups (Settings → Data management) are the
+supported way to move a workspace between machines or browsers.
+
+## Build history
+
+Each phase built strictly within the frozen PRD scope — no product scope was
+introduced along the way.
 
 | Phase | Focus |
 |-------|-------|
 | **1 — Scaffold** ✅ | Folder structure, app shell skeleton, design tokens, modular JS architecture. |
-| **2 — Application shell** ✅ | Fixed sidebar + header, scrolling main, reusable page container, tablet icon rail. |
-| **2.5 — Shell refinement** ✅ | Spacing, hierarchy, realistic empty states, disabled-control affordances, content width. |
-| **3 — Component library** ✅ | Button, icon button, input, search, card, badge, checkbox, progress, empty state, divider, tooltip, toast, modal + dev showcase. |
+| **2 / 2.5 — Application shell** ✅ | Fixed sidebar + header, scrolling main, reusable page container, tablet icon rail, refinement pass. |
+| **3 — Component library** ✅ | Button, icon button, input, search, card, badge, tabs, checkbox, progress, empty state, divider, tooltip, toast, modal + dev showcase. |
 | **4 — Persistence engine** ✅ | Data model, storage service, validation, versioning, migrations, export/import, demo workspace. |
-| **5 — Router + navigation** | Hash routing, module registration, instant view switching, "go to" shortcuts. |
-| **6 — Projects** | List, create, and detail (Overview / Workflow / Notes); search & filter. |
-| **7 — Workflow** | Pipeline (stage task templates) + prompt library, contextual prompts, token substitution. |
-| **8 — Dashboard** | Overview, attention area, pipeline summary, deep links. |
-| **9 — Resources** | Reference hub: bundled guides + user resources. |
-| **10 — Settings + data mgmt** | Studio profile, appearance, export / import / reset flows wired to the engine. |
-| **11 — Palette, a11y & polish** | Command palette, keyboard map, accessibility pass, responsive QA, cross-browser hardening. |
+| **5A — Projects list** ✅ | Search, sort, filter, create/edit, duplicate, archive, soft delete with undo. |
+| **5B — Project workspace** ✅ | Compact header, tabs, Overview with statistics and a timeline derived from existing timestamps. |
+| **6 — Workflow engine** ✅ | Per-project stage track, checklist, stage notes, one clear next action; warns but never blocks. |
+| **7 — Workflow module + Prompt Library** ✅ | Pipeline stage/template manager and the reusable prompt library. |
+| **8 — Resources + project integrations** ✅ | Shared resource library, project Templates/Resources/Notes tabs, token substitution. |
+| **9 — Release candidate** ✅ | Settings, theming, backup/restore/reset UI, Dashboard, routing, command palette, keyboard map, accessibility, performance and packaging passes. |
 
 ## Documentation
 

@@ -1,41 +1,42 @@
 /**
  * StudioOS — UI Layer
  * ============================================================================
- * The rendering and overlay layer. It owns *how* things are shown: it builds
- * the persistent application shell (sidebar + header + main) and, in later
- * phases, hosts cross-cutting surfaces (toasts, modals, dialogs) and delegates
- * screen rendering to feature modules.
+ * The rendering shell. It owns the persistent frame — sidebar, header, main —
+ * and the seam where feature modules attach their screens. It does not decide
+ * WHICH screen is showing: the router does that, and calls `render()`.
  *
- * PHASE 2 SCOPE (this file):
- *   - `mount()` builds the complete, polished application SHELL.
- *   - A lightweight, PRESENTATIONAL view switcher lets the four placeholder
- *     pages be shown with a subtle transition. This is NOT routing: there is no
- *     URL/hash, no history, and no storage. Real routing (router.js + `render`)
- *     arrives in Phase 4 and will replace `setActiveView()`.
+ * THE SEAM (unchanged since Phase 2)
+ *   The shell owns the frame and each page's heading; a feature module owns that
+ *   page's body. `PAGES` below is the single source for the navigation, the page
+ *   containers and the headings, so adding a screen means adding one entry.
  *
- * Still interface-only (implemented in later phases): render, showToast,
- * showModal, showDialog, setTheme.
+ * WHY PAGES ARE HIDDEN RATHER THAN DESTROYED
+ *   All five page containers exist from mount and are toggled with `hidden`.
+ *   A module therefore mounts once and keeps its DOM, so returning to a screen
+ *   restores it instantly with its scroll position and filters intact — and the
+ *   app never rebuilds a screen the user is coming back to. `render()` on each
+ *   activation refreshes whatever reads live data.
  *
- * Public API (exports): StudioOS.ui — see method docs below.
+ * Public API (exports): StudioOS.ui
+ *   - mount(root)             — build the shell (once, at boot)
+ *   - render(routeId, params) — show a page and hand it to its module
+ *   - currentPage()           — the visible page id
+ *
+ * Toasts, modals and dialogs are components (StudioOS.components.Toast/Modal),
+ * used directly by the modules that need them; the UI layer does not proxy them.
+ * Theme lives in StudioOS.theme, which has to run before this file (see there).
  *
  * @see docs/UX-Spec.md §5.0 (Application Shell), §4.1 (Sidebar), §4.2 (Header)
  */
 (function (StudioOS) {
   'use strict';
 
-  const { config, utils, icons } = StudioOS;
+  const { config, utils, icons, theme } = StudioOS;
 
   /**
-   * Placeholder page definitions for the shell. The navigation and the main
-   * content area are both generated from this single list (one source of truth).
-   *
-   * Each page carries a clean heading (`title` + short `subtitle`) and a
-   * realistic empty-state (`emptyTitle` + `emptyText`, and an optional disabled
-   * `action`) so the shell reads like a real application rather than a mockup.
-   *
-   * These are the five modules of the frozen UX spec (§2): Dashboard, Projects,
-   * Workflow, Resources, Settings. Resources was held back while it had nothing
-   * behind it and is restored now that the module exists.
+   * The five modules of the frozen UX spec (§2). Each page carries a clean
+   * heading (`title` + short `subtitle`); its body comes from the feature module
+   * registered under `StudioOS.modules[id]`.
    */
   const PAGES = [
     {
@@ -44,10 +45,6 @@
       icon: 'dashboard',
       title: 'Dashboard',
       subtitle: 'A calm overview of everything that needs your attention.',
-      emptyTitle: 'Nothing needs your attention yet',
-      emptyText:
-        'Once you add projects, your upcoming shoots and to-dos will gather here.',
-      action: null,
     },
     {
       id: 'projects',
@@ -55,11 +52,6 @@
       icon: 'projects',
       title: 'Projects',
       subtitle: 'Every client project, from first inquiry to final delivery.',
-      emptyTitle: 'No projects yet',
-      emptyText:
-        'Create your first client project, or explore the sample project to see ' +
-        'how StudioOS works.',
-      action: 'New project',
     },
     {
       id: 'workflow',
@@ -67,11 +59,6 @@
       icon: 'workflow',
       title: 'Workflow',
       subtitle: 'Your eight-stage pipeline and reusable prompts, always in context.',
-      emptyTitle: 'No prompts yet',
-      emptyText:
-        'Save the emails, questionnaires, and posing cues you reuse — they’ll be ' +
-        'one click away in every project.',
-      action: 'New prompt',
     },
     {
       id: 'resources',
@@ -79,11 +66,6 @@
       icon: 'book',
       title: 'Resources',
       subtitle: 'The reference material you reach for, shared across your projects.',
-      emptyTitle: 'No resources yet',
-      emptyText:
-        'Keep your checklists, contract terms, pricing notes and useful links here, ' +
-        'ready to link to any project.',
-      action: null,
     },
     {
       id: 'settings',
@@ -91,23 +73,14 @@
       icon: 'settings',
       title: 'Settings',
       subtitle: 'Personalize your studio and manage your data.',
-      emptyTitle: 'Make StudioOS yours',
-      emptyText:
-        'Add your studio details, switch between light and dark, and back up or ' +
-        'restore your data — all offline, on your device.',
-      action: null,
     },
   ];
-
-  const DEFAULT_PAGE = 'dashboard';
-
-  /** Shared microcopy for disabled placeholder actions. */
-  const DISABLED_HINT = 'Available in an upcoming release';
 
   // Cached element references (populated on mount).
   let navItems = [];
   let pageEls = [];
   let breadcrumbCurrentEl = null;
+  let themeButton = null;
   let currentPageId = null;
   /** page ids whose feature module has already been mounted. */
   const mountedModules = Object.create(null);
@@ -115,28 +88,6 @@
   /* ----------------------------------------------------------------------- */
   /* Markup builders (pure functions returning HTML strings)                 */
   /* ----------------------------------------------------------------------- */
-
-  /** Empty-state block for a page (icon + headline + copy + optional action). */
-  function emptyState(p) {
-    const action = p.action
-      ? '<div class="empty-state__action">' +
-        '<button class="btn" type="button" disabled aria-disabled="true">' +
-        `<span class="btn__icon">${icons.get('plus', { size: 16 })}</span>` +
-        `<span>${p.action}</span>` +
-        '</button>' +
-        `<span class="empty-state__hint">${DISABLED_HINT}</span>` +
-        '</div>'
-      : '';
-
-    return (
-      '<div class="empty-state">' +
-      `<span class="empty-state__icon">${icons.get(p.icon, { size: 24 })}</span>` +
-      `<h2 class="empty-state__title">${p.emptyTitle}</h2>` +
-      `<p class="empty-state__text">${p.emptyText}</p>` +
-      action +
-      '</div>'
-    );
-  }
 
   function buildSidebar() {
     const navItemsMarkup = PAGES.map(
@@ -175,18 +126,18 @@
       '<span class="breadcrumb__current" data-breadcrumb-current></span>' +
       '</nav>' +
       '<div class="header__right">' +
-      // Search — disabled placeholder, styled to read as inert (not clickable).
-      '<div class="search is-disabled" title="Search will be available soon">' +
+      // Search opens the command palette, which is the app's one search surface.
+      '<button class="search" type="button" data-open-palette ' +
+      'aria-label="Search projects, pages and actions">' +
       `<span class="search__icon">${icons.get('search', { size: 16 })}</span>` +
-      '<input class="search__input" type="text" placeholder="Search" disabled ' +
-      'aria-label="Search (coming soon)" />' +
-      '</div>' +
-      // Theme toggle — placeholder (no functionality in Phase 2).
-      '<button class="icon-btn" type="button" aria-label="Toggle theme (coming soon)" ' +
-      `title="Theme">${icons.get('moon', { size: 20 })}</button>` +
-      // Help — placeholder (no functionality in Phase 2).
-      '<button class="icon-btn" type="button" aria-label="Help (coming soon)" ' +
-      `title="Help">${icons.get('help', { size: 20 })}</button>` +
+      '<span class="search__placeholder">Search</span>' +
+      '<kbd class="search__kbd" data-mod-key>Ctrl K</kbd>' +
+      '</button>' +
+      '<button class="icon-btn" type="button" data-theme-toggle>' +
+      `${icons.get('moon', { size: 20 })}</button>` +
+      '<button class="icon-btn" type="button" data-open-shortcuts ' +
+      'aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">' +
+      `${icons.get('help', { size: 20 })}</button>` +
       '</div>' +
       '</header>'
     );
@@ -194,15 +145,14 @@
 
   /** The reusable page container: clean heading + body (UX-Spec §5). */
   function buildPage(p) {
-    const hiddenAttr = p.id === DEFAULT_PAGE ? '' : ' hidden';
     return (
       `<section class="page" data-page="${p.id}" role="region" ` +
-      `aria-labelledby="page-${p.id}-title"${hiddenAttr}>` +
+      `aria-labelledby="page-${p.id}-title" hidden>` +
       '<div class="page__header">' +
       `<h1 class="page__title" id="page-${p.id}-title">${p.title}</h1>` +
       `<p class="page__subtitle">${p.subtitle}</p>` +
       '</div>' +
-      `<div class="page__body">${emptyState(p)}</div>` +
+      '<div class="page__body"></div>' +
       '</section>'
     );
   }
@@ -227,22 +177,18 @@
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Presentational view switching (NOT routing — replaced in Phase 4)       */
+  /* Screen activation                                                       */
   /* ----------------------------------------------------------------------- */
 
   /**
-   * Hand a page's content area to its feature module, if one is registered
-   * under `StudioOS.modules[pageId]`. Pages without a module keep the shell's
-   * placeholder content.
-   *
-   * This is the seam between the shell and feature modules: the shell owns the
-   * frame and the page heading, the module owns the page body. It stays here
-   * (rather than in the router) so the shell has exactly one place where feature
-   * content is attached.
+   * Hand a page's content area to its feature module. The module is mounted the
+   * first time its page is shown (so boot only builds what is needed) and given
+   * `render(params)` on every activation.
    *
    * @param {string} pageId
+   * @param {Object} params — route params for this activation
    */
-  function activateModule(pageId) {
+  function activateModule(pageId, params) {
     const modules = StudioOS.modules || {};
     const module = modules[pageId];
     if (!module) return;
@@ -253,56 +199,112 @@
       if (!body || typeof module.mount !== 'function') return;
       module.mount(body);
       mountedModules[pageId] = true;
-      return;
     }
-    if (typeof module.render === 'function') module.render();
+    if (typeof module.render === 'function') module.render(params);
   }
 
   /**
-   * Show one placeholder page and reflect it in the nav + breadcrumb. Purely
-   * presentational: no URL, no history, no persistence.
-   * @param {string} pageId
+   * Show one page and hand it its params. Called by the router — never directly
+   * by a click, so the URL and the screen cannot disagree.
+   *
+   * @param {string} routeId
+   * @param {Object} [params]
    */
-  function setActiveView(pageId) {
-    if (pageId === currentPageId) return;
-    const page = PAGES.find((p) => p.id === pageId);
+  function render(routeId, params) {
+    const page = PAGES.filter((p) => p.id === routeId)[0];
     if (!page) return;
 
-    navItems.forEach((btn) => {
-      const isActive = btn.dataset.nav === pageId;
-      btn.classList.toggle('is-active', isActive);
-      if (isActive) {
-        btn.setAttribute('aria-current', 'page');
-      } else {
-        btn.removeAttribute('aria-current');
-      }
-    });
+    if (routeId !== currentPageId) {
+      navItems.forEach((btn) => {
+        const isActive = btn.dataset.nav === routeId;
+        btn.classList.toggle('is-active', isActive);
+        if (isActive) {
+          btn.setAttribute('aria-current', 'page');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      });
 
-    pageEls.forEach((el) => {
-      el.hidden = el.dataset.page !== pageId;
-    });
+      pageEls.forEach((el) => {
+        el.hidden = el.dataset.page !== routeId;
+      });
 
-    if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = page.label;
+      if (breadcrumbCurrentEl) breadcrumbCurrentEl.textContent = page.label;
+      currentPageId = routeId;
+    }
 
-    currentPageId = pageId;
-    activateModule(pageId);
+    activateModule(routeId, params || {});
   }
 
-  function wireNav() {
-    navItems.forEach((btn) => {
-      btn.addEventListener('click', () => setActiveView(btn.dataset.nav));
-    });
+  function currentPage() {
+    return currentPageId;
   }
 
   /* ----------------------------------------------------------------------- */
-  /* Public API                                                              */
+  /* Header controls                                                         */
+  /* ----------------------------------------------------------------------- */
+
+  /** Keep the theme button's icon and label describing the CURRENT choice. */
+  function syncThemeButton() {
+    if (!themeButton) return;
+    const mode = theme.get();
+    const icon = mode === 'system' ? 'monitor' : mode === 'dark' ? 'moon' : 'sun';
+    themeButton.innerHTML = icons.get(icon, { size: 20 });
+    const label = `Theme: ${theme.label(mode)}. Change theme.`;
+    themeButton.setAttribute('aria-label', label);
+    themeButton.setAttribute('title', label);
+  }
+
+  /** Show ⌘ instead of Ctrl on Apple keyboards. */
+  function syncModKey(root) {
+    const kbd = utils.qs('[data-mod-key]', root);
+    if (!kbd) return;
+    const platform = String(
+      (window.navigator && (window.navigator.userAgentData || {}).platform) ||
+        (window.navigator && window.navigator.platform) ||
+        ''
+    );
+    kbd.textContent = /mac|iphone|ipad|ipod/i.test(platform) ? '⌘ K' : 'Ctrl K';
+  }
+
+  function wireShell(root) {
+    navItems.forEach((btn) => {
+      // A click only changes the URL; rendering happens when the router
+      // resolves it. That is what makes Back and Forward work.
+      btn.addEventListener('click', () => StudioOS.router.navigate(btn.dataset.nav));
+    });
+
+    const search = utils.qs('[data-open-palette]', root);
+    if (search) {
+      search.addEventListener('click', () => StudioOS.modules.commandPalette.open());
+    }
+
+    themeButton = utils.qs('[data-theme-toggle]', root);
+    if (themeButton) {
+      themeButton.addEventListener('click', () => theme.cycle());
+    }
+
+    const shortcuts = utils.qs('[data-open-shortcuts]', root);
+    if (shortcuts) {
+      shortcuts.addEventListener('click', () => StudioOS.keyboard.openHelp());
+    }
+
+    syncThemeButton();
+    syncModKey(root);
+    // One subscription keeps the button honest, including when the OS flips
+    // while the app is open in 'system' mode.
+    theme.subscribe(syncThemeButton);
+  }
+
+  /* ----------------------------------------------------------------------- */
+  /* Mount                                                                   */
   /* ----------------------------------------------------------------------- */
 
   /**
-   * Build the persistent application shell into the given root element and
-   * activate the default view.
+   * Build the persistent application shell into the given root element. No page
+   * is shown yet — the router does that immediately afterwards, so a deep link
+   * renders its screen on the first paint.
    * @param {HTMLElement} root — the #app container.
-   * @returns {void}
    */
   function mount(root) {
     if (!root) return;
@@ -313,61 +315,8 @@
     pageEls = utils.qsa('[data-page]', root);
     breadcrumbCurrentEl = utils.qs('[data-breadcrumb-current]', root);
 
-    wireNav();
-    setActiveView(DEFAULT_PAGE);
+    wireShell(root);
   }
 
-  const NOT_IMPLEMENTED = (method, phase) =>
-    new Error(`StudioOS.ui.${method}() is not implemented yet (Phase ${phase}).`);
-
-  /**
-   * Render the screen for a route into the main content region.
-   * @todo Phase 4+: delegate to the registered module renderer; this replaces
-   *       the presentational `setActiveView` used by the Phase 2 shell.
-   */
-  function render(_routeId, _params) {
-    throw NOT_IMPLEMENTED('render', '4+');
-  }
-
-  /**
-   * Queue a transient toast notification (UX-Spec §4.13).
-   * @todo Phase 3: implement the toast host + queue + a11y live region.
-   */
-  function showToast(_options) {
-    throw NOT_IMPLEMENTED('showToast', '3');
-  }
-
-  /**
-   * Open a modal overlay (UX-Spec §4.14).
-   * @todo Phase 5: implement modal host with focus trap + return-focus.
-   */
-  function showModal(_options) {
-    throw NOT_IMPLEMENTED('showModal', '5');
-  }
-
-  /**
-   * Open a confirmation dialog; resolves with the user's choice (UX-Spec §4.15).
-   * @todo Phase 3: implement alertdialog gating destructive actions (FR-41).
-   */
-  function showDialog(_options) {
-    return Promise.reject(NOT_IMPLEMENTED('showDialog', '3'));
-  }
-
-  /**
-   * Apply a theme via data-theme on the document root (UX-Spec §3.11).
-   * @todo Deferred: the Phase 2 header theme toggle is a placeholder with no
-   *       functionality; theme wiring lands with Settings → Appearance (Phase 9).
-   */
-  function setTheme(_mode) {
-    throw NOT_IMPLEMENTED('setTheme', '9');
-  }
-
-  StudioOS.ui = {
-    mount,
-    render,
-    showToast,
-    showModal,
-    showDialog,
-    setTheme,
-  };
+  StudioOS.ui = { PAGES, mount, render, currentPage };
 })((window.StudioOS = window.StudioOS || {}));

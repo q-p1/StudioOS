@@ -22,7 +22,8 @@
  *   - noop()                      → void
  *   - qs(selector, root?)         → Element | null      (DOM helper)
  *   - qsa(selector, root?)        → Element[]           (DOM helper)
- *   - applyTokens(text, data)     → string   [TODO — Phase 6]
+ *   - applyTokens(text, data)     → string
+ *   - prefersReducedMotion()      → boolean
  *
  * @see docs/UX-Spec.md §4 (components consume these), §5.9/§5.6 (tokens)
  */
@@ -248,8 +249,21 @@
     });
   }
 
+  /**
+   * Whether the user has asked the system to reduce motion. CSS honours this on
+   * its own (see css/reset.css); this is for the few places JavaScript chooses a
+   * behaviour, such as smooth vs instant scrolling.
+   * @returns {boolean}
+   */
+  function prefersReducedMotion() {
+    return !!(
+      window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
   StudioOS.utils = {
     generateId,
+    prefersReducedMotion,
     debounce,
     deepClone,
     escapeHtml,

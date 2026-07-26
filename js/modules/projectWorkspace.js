@@ -39,6 +39,9 @@
   /** How many activity entries to show before summarising the rest. */
   const ACTIVITY_LIMIT = 12;
 
+  /** Tab ids, in the order they appear. Also the vocabulary of the URL segment. */
+  const TAB_IDS = ['overview', 'workflow', 'templates', 'resources', 'notes'];
+
   const state = {
     container: null,
     projectId: null,
@@ -47,6 +50,15 @@
     escapeHandler: null,
     /** the header element, so progress can be refreshed without a full render */
     headerEl: null,
+    /** the Tabs element, so the router can switch tabs without a re-render */
+    tabsEl: null,
+    /**
+     * Set while the tab is being changed programmatically (initial build, or the
+     * router asking for a tab). The Tabs component fires onChange for those too,
+     * and echoing them back into the URL would loop: replace → dispatch →
+     * setTab → onChange → replace.
+     */
+    syncingTab: false,
   };
 
   /* ======================================================================= */
@@ -76,7 +88,9 @@
     try {
       return new Intl.NumberFormat(undefined, {
         style: 'currency',
-        currency: project.currency || 'USD',
+        // A project may carry its own currency (an overseas booking); otherwise
+        // the studio's preference from Settings applies.
+        currency: project.currency || storage.getSettings().currency || 'USD',
         maximumFractionDigits: 0,
       }).format(Number(project.amount));
     } catch (err) {
@@ -532,6 +546,11 @@
       activeId: state.activeTabId,
       onChange: (id) => {
         state.activeTabId = id;
+        // Only a real click or arrow-key press should rewrite the URL.
+        if (state.syncingTab) return;
+        if (typeof state.callbacks.onTabChanged === 'function') {
+          state.callbacks.onTabChanged(id);
+        }
       },
       tabs: [
         {
@@ -603,11 +622,17 @@
   }
 
   /** Re-render in place, keeping the active tab. */
+  /**
+   * Rebuild the whole workspace after a change that affects the header AND the
+   * panels (a stage move, an edit, an archive). The tab the user is on is kept —
+   * moving a stage from the Workflow tab must not throw them to Overview.
+   */
   function refresh() {
     notifyChanged();
-    if (state.container && state.projectId) {
-      render(state.container, state.projectId, state.callbacks);
-    }
+    if (!state.container || !state.projectId) return;
+    const project = currentProject();
+    if (!project) return;
+    draw(project, storage.getStages());
   }
 
   /**
@@ -642,41 +667,84 @@
   }
 
   /**
-   * Render the workspace for a project.
-   * @param {HTMLElement} container — the page body to render into
-   * @param {string} projectId
-   * @param {Object} callbacks { onBack(projectId), onChanged() }
+   * Draw the workspace using whatever tab `state.activeTabId` names. Callers
+   * decide the tab first; this only builds.
    */
-  function render(container, projectId, callbacks) {
-    const project = storage.get('projects', projectId);
-    state.container = container;
-    state.callbacks = callbacks || state.callbacks || {};
-
-    // The project may have been deleted from underneath us (e.g. undo expired).
-    if (!project || project.deletedAt) {
-      state.projectId = null;
-      detachEscape();
-      if (typeof state.callbacks.onBack === 'function') state.callbacks.onBack(null);
-      return;
-    }
-
-    state.projectId = projectId;
-    const stages = storage.getStages();
-
-    dom.clear(container);
+  function draw(project, stages) {
+    dom.clear(state.container);
     state.headerEl = buildHeader(project, stages);
-    container.append(
-      dom.el('div', { class: 'workspace' }, [state.headerEl, buildTabs(project, stages)])
+    state.syncingTab = true;
+    state.tabsEl = buildTabs(project, stages);
+    state.syncingTab = false;
+    state.container.append(
+      dom.el('div', { class: 'workspace' }, [state.headerEl, state.tabsEl])
     );
     attachEscape();
+  }
+
+  /** The project this workspace should be showing, or null if it is gone. */
+  function currentProject() {
+    const project = storage.get('projects', state.projectId);
+    if (project && !project.deletedAt) return project;
+    // Deleted from underneath us (e.g. an undo window expired).
+    state.projectId = null;
+    detachEscape();
+    if (typeof state.callbacks.onBack === 'function') state.callbacks.onBack(null);
+    return null;
+  }
+
+  /**
+   * OPEN a project in the workspace. The tab comes from the URL, so this is the
+   * only place `initialTab` is read — a later refresh must not bounce the user
+   * back to the tab they arrived on.
+   *
+   * @param {HTMLElement} container — the page body to render into
+   * @param {string} projectId
+   * @param {Object} callbacks
+   *   { initialTab?, onBack(projectId), onChanged(), onTabChanged(tabId) }
+   */
+  function render(container, projectId, callbacks) {
+    state.container = container;
+    state.callbacks = callbacks || state.callbacks || {};
+    state.projectId = projectId;
+
+    const project = currentProject();
+    if (!project) return;
+
+    // A deep link may name a tab; an unknown one falls back to Overview.
+    const requested = state.callbacks.initialTab;
+    state.activeTabId = TAB_IDS.indexOf(requested) === -1 ? 'overview' : requested;
+
+    draw(project, storage.getStages());
+  }
+
+  /**
+   * Switch tabs without rebuilding the workspace — used when the URL changes
+   * tab within the project already on screen (a deep link, or Back/Forward
+   * across tabs), so scroll position and the header survive.
+   * @param {string} tabId
+   */
+  function setTab(tabId) {
+    const id = TAB_IDS.indexOf(tabId) === -1 ? 'overview' : tabId;
+    if (!state.tabsEl || state.tabsEl.getActive() === id) return;
+    state.syncingTab = true;
+    state.tabsEl.setActive(id);
+    state.syncingTab = false;
   }
 
   /** Tear down listeners. Called when leaving the workspace. */
   function unmount() {
     detachEscape();
     state.projectId = null;
+    state.tabsEl = null;
   }
 
   StudioOS.modules = StudioOS.modules || {};
-  StudioOS.modules.projectWorkspace = { render, unmount, getProjectId: () => state.projectId };
+  StudioOS.modules.projectWorkspace = {
+    render,
+    setTab,
+    unmount,
+    getProjectId: () => state.projectId,
+    getActiveTab: () => state.activeTabId,
+  };
 })((window.StudioOS = window.StudioOS || {}));

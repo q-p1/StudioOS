@@ -1,0 +1,473 @@
+/**
+ * StudioOS — Dashboard module
+ * ============================================================================
+ * The daily home: where everything stands, and what needs doing next.
+ *
+ * ONE JOB (UX-Spec §1): see the state of the studio and jump to what matters
+ * now. It is therefore READ-ONLY apart from its quick actions — nothing is
+ * edited here, every row is a way into the screen that owns the work.
+ *
+ * Everything is derived from data the app already keeps: project stages, task
+ * completion, shoot dates and delivery deadlines. No new records, no counters
+ * to maintain, nothing cached — each render recomputes from storage, which is
+ * cheap at this scale (tens of projects) and can never drift out of date.
+ *
+ * Public API: StudioOS.modules.dashboard
+ *   - mount(container) — build into the page body (called once by the UI layer)
+ *   - render()         — recompute and redraw (called when the page is shown)
+ *
+ * @see docs/UX-Spec.md §5.2 (Dashboard)
+ * @see docs/PRD.md FR-01…FR-05
+ */
+(function (StudioOS) {
+  'use strict';
+
+  const { dom, icons, storage, constants, utils } = StudioOS;
+  const C = StudioOS.components;
+  const shared = StudioOS.projectShared;
+  const { PROJECT_STATUS } = constants;
+
+  /** How far ahead "this week" looks. */
+  const WEEK_DAYS = 7;
+  /** How many rows the attention list and recent row show before stopping. */
+  const ATTENTION_LIMIT = 6;
+  const RECENT_LIMIT = 4;
+
+  let container = null;
+
+  /* ======================================================================= */
+  /* Deriving                                                                */
+  /* ======================================================================= */
+
+  /** Projects a photographer would consider "on the books". */
+  function activeProjects(projects) {
+    return projects.filter((p) => p.status === PROJECT_STATUS.ACTIVE);
+  }
+
+  function liveProjects() {
+    // Soft-deleted projects are excluded everywhere in the UI.
+    return storage.getProjects().filter((p) => !p.deletedAt);
+  }
+
+  /**
+   * The headline numbers. `thisWeek` counts shoots in the next seven days;
+   * `overdue` counts delivery deadlines that have passed on projects that are
+   * still active (a completed project is not overdue, however late it ran).
+   */
+  function computeStats(projects) {
+    const active = activeProjects(projects);
+    let thisWeek = 0;
+    let overdue = 0;
+
+    active.forEach((project) => {
+      const toShoot = utils.daysUntil(project.sessionDate);
+      if (toShoot != null && toShoot >= 0 && toShoot <= WEEK_DAYS) thisWeek += 1;
+      const toDeadline = utils.daysUntil(project.deliveryDeadline);
+      if (toDeadline != null && toDeadline < 0) overdue += 1;
+    });
+
+    return {
+      active: active.length,
+      thisWeek,
+      overdue,
+      completed: projects.filter((p) => p.status === PROJECT_STATUS.COMPLETED).length,
+    };
+  }
+
+  /**
+   * Build the "needs attention" rows, most urgent first.
+   *
+   * Urgency is a single sort key (days until the thing happens), so an overdue
+   * delivery always outranks a shoot next week without any special-casing.
+   * Each row names the project, what is due, and when.
+   */
+  function computeAttention(projects) {
+    const rows = [];
+
+    activeProjects(projects).forEach((project) => {
+      const deadline = utils.daysUntil(project.deliveryDeadline);
+      if (deadline != null && deadline <= WEEK_DAYS) {
+        rows.push({
+          project,
+          days: deadline,
+          tab: 'workflow',
+          kind: deadline < 0 ? 'overdue' : 'delivery',
+          icon: deadline < 0 ? 'warning' : 'clock',
+          what: deadline < 0 ? 'Delivery overdue' : 'Delivery due',
+        });
+      }
+
+      const shoot = utils.daysUntil(project.sessionDate);
+      if (shoot != null && shoot >= 0 && shoot <= WEEK_DAYS) {
+        rows.push({
+          project,
+          days: shoot,
+          tab: 'workflow',
+          kind: 'shoot',
+          icon: 'calendar',
+          what: 'Shoot day',
+        });
+      }
+    });
+
+    rows.sort((a, b) => a.days - b.days);
+    return rows.slice(0, ATTENTION_LIMIT);
+  }
+
+  /**
+   * Per-stage counts for the pipeline summary, in stage order. Counts in ONE
+   * pass over the projects rather than a pass per stage.
+   */
+  function computePipeline(projects, stages) {
+    const counts = Object.create(null);
+    stages.forEach((stage) => {
+      counts[stage.key] = 0;
+    });
+
+    let total = 0;
+    activeProjects(projects).forEach((project) => {
+      if (counts[project.currentStage] == null) return;
+      counts[project.currentStage] += 1;
+      total += 1;
+    });
+
+    return stages
+      .slice()
+      .sort((a, b) => (a.order || 0) - (b.order || 0))
+      .map((stage) => ({
+        stage,
+        count: counts[stage.key],
+        // Each bar is that stage's SHARE of the active pipeline. Scaling to the
+        // busiest stage instead would fill every bar whenever the projects are
+        // spread evenly, which reads as "all complete" rather than "one each".
+        percent: total ? Math.round((counts[stage.key] / total) * 100) : 0,
+      }));
+  }
+
+  function recentProjects(projects) {
+    return projects
+      .filter((p) => p.status !== PROJECT_STATUS.ARCHIVED)
+      .slice()
+      .sort((a, b) => (utils.parseDate(b.updatedAt) || 0) - (utils.parseDate(a.updatedAt) || 0))
+      .slice(0, RECENT_LIMIT);
+  }
+
+  /* ======================================================================= */
+  /* Presentation helpers                                                    */
+  /* ======================================================================= */
+
+  /** "today" / "tomorrow" / "in 4 days" / "3 days ago" — never "in 1 days". */
+  function whenText(days) {
+    if (days === 0) return 'today';
+    if (days === 1) return 'tomorrow';
+    if (days === -1) return 'yesterday';
+    return days > 0 ? `in ${days} days` : `${Math.abs(days)} days ago`;
+  }
+
+  function sectionCard(title, children, action) {
+    const head = [dom.el('h2', { class: 'section-card__title', text: title })];
+    if (action) head.push(action);
+    return dom.el('section', { class: 'section-card' }, [
+      dom.el('div', { class: 'section-card__head' }, head),
+      dom.el('div', { class: 'section-card__body' }, children),
+    ]);
+  }
+
+  /* ======================================================================= */
+  /* Blocks                                                                  */
+  /* ======================================================================= */
+
+  /**
+   * Stat tiles. Each is a button that navigates to the Projects list — the
+   * numbers are a way in, not just a readout.
+   */
+  function buildStats(stats) {
+    const tiles = [
+      { label: 'Active', value: stats.active, hint: 'projects on the books' },
+      { label: 'This week', value: stats.thisWeek, hint: 'shoots in the next 7 days' },
+      { label: 'Overdue', value: stats.overdue, hint: 'deliveries past their date', danger: true },
+      { label: 'Completed', value: stats.completed, hint: 'delivered and closed' },
+    ];
+
+    return dom.el(
+      'div',
+      { class: 'dash__stats' },
+      tiles.map((tile) => {
+        const classes = ['stat-tile'];
+        if (tile.danger && tile.value > 0) classes.push('stat-tile--alert');
+        return dom.el(
+          'button',
+          {
+            class: classes.join(' '),
+            type: 'button',
+            attrs: { 'aria-label': `${tile.value} ${tile.label}: ${tile.hint}` },
+            on: { click: () => StudioOS.router.navigate('projects') },
+          },
+          [
+            dom.el('span', { class: 'stat-tile__value', text: String(tile.value) }),
+            dom.el('span', { class: 'stat-tile__label', text: tile.label }),
+            dom.el('span', { class: 'stat-tile__hint', text: tile.hint }),
+          ]
+        );
+      })
+    );
+  }
+
+  /** One "needs attention" row: a real button that deep-links into the project. */
+  function attentionRow(row) {
+    const classes = ['attention-row'];
+    if (row.kind === 'overdue') classes.push('attention-row--overdue');
+
+    return dom.el(
+      'button',
+      {
+        class: classes.join(' '),
+        type: 'button',
+        attrs: {
+          'aria-label': `${row.project.title}: ${row.what} ${whenText(row.days)}. Open the project's workflow.`,
+        },
+        on: {
+          click: () =>
+            StudioOS.router.navigate('projects', { projectId: row.project.id, tab: row.tab }),
+        },
+      },
+      [
+        dom.el('span', {
+          class: 'attention-row__icon',
+          html: icons.get(row.icon, { size: 16 }),
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        dom.el('span', { class: 'attention-row__body' }, [
+          dom.el('span', { class: 'attention-row__title', text: row.project.title }),
+          dom.el('span', { class: 'attention-row__what', text: row.what }),
+        ]),
+        dom.el('span', { class: 'attention-row__when', text: whenText(row.days) }),
+      ]
+    );
+  }
+
+  function buildAttention(rows, hasProjects) {
+    if (!rows.length) {
+      return sectionCard('Needs attention', [
+        C.EmptyState.create({
+          icon: 'check',
+          title: hasProjects ? 'Nothing needs you today' : 'Nothing scheduled yet',
+          description: hasProjects
+            ? 'No shoots or deliveries are due in the next week. A good day to edit, or to ' +
+              'chase the inquiries sitting in Discovery.'
+            : 'Once your projects have shoot dates and delivery deadlines, whatever is ' +
+              'closest will appear here.',
+          compact: true,
+        }),
+      ]);
+    }
+    return sectionCard('Needs attention', [
+      dom.el('div', { class: 'attention-list' }, rows.map(attentionRow)),
+    ]);
+  }
+
+  function buildPipeline(pipeline, hasActive) {
+    if (!hasActive) {
+      return sectionCard('Pipeline at a glance', [
+        C.EmptyState.create({
+          icon: 'workflow',
+          title: 'No active projects',
+          description:
+            'Your eight stages are ready. As soon as a project is active it will show up ' +
+            'against the stage it has reached.',
+          action: C.Button.create({
+            label: 'Open Workflow',
+            variant: 'secondary',
+            onClick: () => StudioOS.router.navigate('workflow'),
+          }),
+          compact: true,
+        }),
+      ]);
+    }
+
+    const rows = pipeline.map((entry) =>
+      dom.el(
+        'button',
+        {
+          class: 'pipeline-row',
+          type: 'button',
+          attrs: {
+            'aria-label': `${entry.stage.name}: ${entry.count} ${
+              entry.count === 1 ? 'project' : 'projects'
+            }. Open the Workflow pipeline.`,
+          },
+          on: { click: () => StudioOS.router.navigate('workflow', { tab: 'pipeline' }) },
+        },
+        [
+          dom.el('span', { class: 'pipeline-row__name', text: entry.stage.name }),
+          dom.el('span', { class: 'pipeline-row__meter' }, [
+            dom.el('span', {
+              class: 'pipeline-row__fill',
+              // Presentational only; the accessible name above carries the count.
+              attrs: { style: `width:${entry.percent}%`, 'aria-hidden': 'true' },
+            }),
+          ]),
+          dom.el('span', { class: 'pipeline-row__count', text: String(entry.count) }),
+        ]
+      )
+    );
+
+    return sectionCard('Pipeline at a glance', [
+      dom.el('div', { class: 'pipeline-list' }, rows),
+    ]);
+  }
+
+  function buildRecent(projects, stages) {
+    if (!projects.length) return null;
+    return sectionCard(
+      'Recent projects',
+      [
+        dom.el(
+          'div',
+          { class: 'dash__recent' },
+          // Read-only overview: no quick actions on these cards, so the
+          // Dashboard cannot become a second place that edits projects.
+          projects.map((project) => shared.buildCard(project, stages, { actions: false }))
+        ),
+      ],
+      C.Button.create({
+        label: 'All projects',
+        variant: 'ghost',
+        onClick: () => StudioOS.router.navigate('projects'),
+      })
+    );
+  }
+
+  /** Two or three things worth doing from here, without hunting for them. */
+  function buildQuickActions() {
+    const actions = [
+      {
+        icon: 'plus',
+        label: 'New project',
+        hint: 'Start from an inquiry',
+        onClick: () =>
+          shared.openForm(null, {
+            onSaved: (project) =>
+              StudioOS.router.navigate('projects', { projectId: project.id }),
+          }),
+      },
+      {
+        icon: 'copy',
+        label: 'Prompt library',
+        hint: 'Reuse your writing',
+        onClick: () => StudioOS.router.navigate('workflow', { tab: 'prompts' }),
+      },
+      {
+        icon: 'book',
+        label: 'Resources',
+        hint: 'Checklists and references',
+        onClick: () => StudioOS.router.navigate('resources'),
+      },
+      {
+        icon: 'download',
+        label: 'Back up data',
+        hint: 'Export a copy',
+        onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
+      },
+    ];
+
+    return sectionCard('Quick actions', [
+      dom.el(
+        'div',
+        { class: 'quick-actions' },
+        actions.map((action) =>
+          dom.el(
+            'button',
+            {
+              class: 'quick-action',
+              type: 'button',
+              attrs: { 'aria-label': `${action.label} — ${action.hint}` },
+              on: { click: action.onClick },
+            },
+            [
+              dom.el('span', {
+                class: 'quick-action__icon',
+                html: icons.get(action.icon, { size: 18 }),
+                attrs: { 'aria-hidden': 'true' },
+              }),
+              dom.el('span', { class: 'quick-action__body' }, [
+                dom.el('span', { class: 'quick-action__label', text: action.label }),
+                dom.el('span', { class: 'quick-action__hint', text: action.hint }),
+              ]),
+            ]
+          )
+        )
+      ),
+    ]);
+  }
+
+  /* ======================================================================= */
+  /* Empty state (no projects at all)                                        */
+  /* ======================================================================= */
+
+  function buildFirstRun() {
+    return C.EmptyState.create({
+      icon: 'projects',
+      title: 'No projects yet',
+      description:
+        'Create your first client project to start your workflow. StudioOS will track it ' +
+        'through all eight stages, from the first inquiry to final delivery.',
+      action: C.Button.create({
+        label: 'New project',
+        variant: 'primary',
+        icon: 'plus',
+        onClick: () =>
+          shared.openForm(null, {
+            onSaved: (project) =>
+              StudioOS.router.navigate('projects', { projectId: project.id }),
+          }),
+      }),
+    });
+  }
+
+  /* ======================================================================= */
+  /* Render                                                                  */
+  /* ======================================================================= */
+
+  function render() {
+    if (!container) return;
+    const projects = liveProjects();
+    const stages = storage.getStages();
+
+    dom.clear(container);
+
+    if (!projects.length) {
+      container.append(dom.el('div', { class: 'dash' }, [buildFirstRun(), buildQuickActions()]));
+      return;
+    }
+
+    const stats = computeStats(projects);
+    const attention = computeAttention(projects);
+    const pipeline = computePipeline(projects, stages);
+
+    container.append(
+      dom.el(
+        'div',
+        { class: 'dash' },
+        [
+          buildStats(stats),
+          dom.el('div', { class: 'dash__columns' }, [
+            buildAttention(attention, projects.length > 0),
+            buildPipeline(pipeline, stats.active > 0),
+          ]),
+          buildRecent(recentProjects(projects), stages),
+          buildQuickActions(),
+        ].filter(Boolean)
+      )
+    );
+  }
+
+  function mount(host) {
+    if (!host) return;
+    container = host;
+    render();
+  }
+
+  StudioOS.modules = StudioOS.modules || {};
+  StudioOS.modules.dashboard = { mount, render };
+})((window.StudioOS = window.StudioOS || {}));
