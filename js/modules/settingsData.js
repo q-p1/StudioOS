@@ -478,6 +478,7 @@
       const settings = choice.key === 'factory' ? null : utils.deepClone(storage.getSettings());
 
       const result = storage.reset({ seed: choice.key === 'demo' ? 'demo' : 'empty' });
+      if (!result.ok && result.reason === 'conflict') return;
       if (!result.ok && result.reason) {
         C.Toast.show({
           variant: 'error',

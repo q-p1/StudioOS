@@ -170,7 +170,8 @@
 
   /** Cmd/Ctrl-S — the app autosaves, so this is a reassurance, not a mechanism. */
   function forceSave() {
-    StudioOS.storage.flush();
+    const result = StudioOS.storage.flush();
+    if (!result.ok && result.reason === 'conflict') return;
     C.Toast.show({
       variant: 'success',
       title: 'Saved',
