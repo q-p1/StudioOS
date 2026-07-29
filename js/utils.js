@@ -58,13 +58,50 @@
    */
   function debounce(fn, wait) {
     let timer = null;
-    return function debounced(...args) {
+    let pendingArgs = null;
+    let pendingThis = null;
+
+    function invoke() {
+      if (!pendingArgs) return undefined;
+      const args = pendingArgs;
+      const context = pendingThis;
+      pendingArgs = null;
+      pendingThis = null;
+      timer = null;
+
+      try {
+        return fn.apply(context, args);
+      } catch (error) {
+        // A failed durable write must remain retryable through the app-wide
+        // editor flush (Ctrl/Cmd-S, export, navigation, or unload).
+        pendingArgs = args;
+        pendingThis = context;
+        throw error;
+      }
+    }
+
+    function debounced(...args) {
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        fn.apply(this, args);
-      }, wait);
+      pendingArgs = args;
+      pendingThis = this;
+      timer = setTimeout(invoke, wait);
+    }
+
+    debounced.flush = function flush() {
+      if (timer) clearTimeout(timer);
+      return invoke();
     };
+    debounced.cancel = function cancel() {
+      if (timer) clearTimeout(timer);
+      timer = null;
+      pendingArgs = null;
+      pendingThis = null;
+    };
+    debounced.pending = function pending() {
+      return pendingArgs !== null;
+    };
+
+    return debounced;
   }
 
   /**

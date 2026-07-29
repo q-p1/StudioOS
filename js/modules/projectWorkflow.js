@@ -242,9 +242,24 @@
       }
 
       const saveSoon = utils.debounce(saveNow, NOTES_SAVE_DELAY);
+      let unregisterEditorFlush = utils.noop;
+      unregisterEditorFlush = storage.registerEditorFlush(() => {
+        if (field.input.isConnected === false) {
+          saveSoon.cancel();
+          unregisterEditorFlush();
+          return false;
+        }
+        if (!saveSoon.pending()) return false;
+        saveSoon.flush();
+        return true;
+      });
+
       field.input.addEventListener('input', saveSoon);
       // Leaving the field commits immediately, so nothing is lost on navigation.
-      field.input.addEventListener('blur', saveNow);
+      field.input.addEventListener('blur', () => {
+        if (saveSoon.pending()) saveSoon.flush();
+        else saveNow();
+      });
 
       return sectionCard(`${stage.name} notes`, field, { aside: savedIndicator });
     }
@@ -254,14 +269,16 @@
     /* --------------------------------------------------------------------- */
 
     function applyStageChange(stageKey) {
+      if (!storage.flushEditors().ok) return false;
       record.currentStage = stageKey;
       storage.put('projects', record);
       // A stage change reshapes the whole panel, so let the workspace re-render.
       if (typeof cb.onStageChanged === 'function') cb.onStageChanged();
+      return true;
     }
 
     function moveForward(target) {
-      applyStageChange(target.key);
+      if (!applyStageChange(target.key)) return;
       C.Toast.show({
         variant: 'success',
         title: `Moved to ${target.name}`,
@@ -317,11 +334,12 @@
     }
 
     function moveBackward(target) {
-      applyStageChange(target.key);
+      if (!applyStageChange(target.key)) return;
       C.Toast.show({ variant: 'info', title: `Back to ${target.name}`, message: record.title });
     }
 
     function setStatus(status, toastTitle) {
+      if (!storage.flushEditors().ok) return;
       record.status = status;
       storage.put('projects', record);
       if (typeof cb.onStageChanged === 'function') cb.onStageChanged();

@@ -544,6 +544,7 @@
     return C.Tabs.create({
       ariaLabel: 'Project sections',
       activeId: state.activeTabId,
+      beforeChange: () => storage.flushEditors().ok,
       onChange: (id) => {
         state.activeTabId = id;
         // Only a real click or arrow-key press should rewrite the URL.
