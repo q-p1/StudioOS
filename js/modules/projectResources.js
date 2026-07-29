@@ -26,6 +26,16 @@
   const shared = StudioOS.resourceShared;
   const { RESOURCE_CATEGORIES } = constants;
 
+  /** Resolve project links to the shared resource records they reference. */
+  function linkedResourcesFor(project) {
+    const record = storage.get('projects', project.id) || project;
+    const ids = Array.isArray(record.resourceIds) ? record.resourceIds : [];
+    return storage
+      .getResources()
+      .filter((resource) => ids.indexOf(resource.id) !== -1)
+      .sort((a, b) => a.title.localeCompare(b.title));
+  }
+
   /**
    * @param {Object} project
    * @param {Object} [callbacks] { onChanged() }
@@ -49,11 +59,7 @@
 
     /** The linked resources, in library order, skipping any that were deleted. */
     function linkedResources() {
-      const ids = record().resourceIds;
-      return storage
-        .getResources()
-        .filter((resource) => ids.indexOf(resource.id) !== -1)
-        .sort((a, b) => a.title.localeCompare(b.title));
+      return linkedResourcesFor(record());
     }
 
     function selectResources() {
@@ -324,6 +330,84 @@
     return root;
   }
 
+  /**
+   * Compact reference surface for Project → Workflow. It reads the same shared
+   * records as the Resources tab and never copies or mutates them.
+   */
+  function buildContextual(project) {
+    const record = storage.get('projects', project.id) || project;
+    const resources = linkedResourcesFor(record);
+    const manage = C.Button.create({
+      label: 'Manage links',
+      variant: 'ghost',
+      size: 'sm',
+      onClick: () =>
+        StudioOS.router.navigate('projects', {
+          projectId: record.id,
+          tab: 'resources',
+        }),
+    });
+    const head = dom.el('div', { class: 'workflow-context__head' }, [
+      dom.el('div', {}, [
+        dom.el('h3', { class: 'workflow-context__title', text: 'Linked resources' }),
+        dom.el('p', {
+          class: 'workflow-context__summary',
+          text: `${resources.length} linked ${
+            resources.length === 1 ? 'resource' : 'resources'
+          }`,
+        }),
+      ]),
+      manage,
+    ]);
+
+    const body = resources.length
+      ? dom.el(
+          'div',
+          { class: 'workflow-context__list' },
+          resources.map((resource) => {
+            const openable = resource.kind === 'link' && !!resource.link;
+            const primary = C.Button.create({
+              label: openable ? 'Open' : 'View',
+              variant: 'secondary',
+              size: 'sm',
+              icon: openable ? null : 'eye',
+              iconRight: openable ? 'externalLink' : null,
+              onClick: () =>
+                openable ? shared.openLink(resource) : shared.openPreview(resource),
+            });
+            const copy = C.IconButton.create({
+              icon: 'copy',
+              ariaLabel: `Copy “${resource.title}”`,
+              size: 'sm',
+              onClick: () => shared.copyResource(resource),
+            });
+            copy.setAttribute('title', copy.getAttribute('aria-label'));
+
+            return dom.el('article', { class: 'workflow-context__item' }, [
+              dom.el('div', { class: 'workflow-context__item-body' }, [
+                dom.el('h4', { class: 'workflow-context__item-title', text: resource.title }),
+                dom.el('p', {
+                  class: 'workflow-context__item-copy',
+                  text:
+                    resource.description ||
+                    `${shared.categoryName(resource.category)} · ${shared.kindLabel(resource.kind)}`,
+                }),
+              ]),
+              dom.el('div', { class: 'workflow-context__item-actions' }, [primary, copy]),
+            ]);
+          })
+        )
+      : dom.el('p', {
+          class: 'section-card__empty',
+          text: 'No resources are linked to this project yet.',
+        });
+
+    return C.Card.create({
+      className: 'workflow-context__section',
+      children: [head, body],
+    });
+  }
+
   StudioOS.modules = StudioOS.modules || {};
-  StudioOS.modules.projectResources = { build };
+  StudioOS.modules.projectResources = { build, buildContextual, linkedResourcesFor };
 })((window.StudioOS = window.StudioOS || {}));

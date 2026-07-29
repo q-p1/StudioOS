@@ -71,6 +71,58 @@
     }
   }
 
+  /** Resolve a prompt exactly as it will be copied for one project. */
+  function resolveProjectBody(prompt, project) {
+    if (!project) return prompt.body;
+    const record = storage.get('projects', project.id) || project;
+    return utils.applyTokens(
+      prompt.body,
+      StudioOS.projectShared.tokensFor(record, storage.getStages())
+    );
+  }
+
+  /**
+   * Shared copy path for both the Templates tab and the compact Workflow
+   * context. Keeping substitution and fallback messaging here prevents the two
+   * project surfaces from drifting.
+   */
+  function copyResolvedPrompt(prompt, project, button) {
+    const text = resolveProjectBody(prompt, project);
+    const record = project ? storage.get('projects', project.id) || project : null;
+    return copyText(text).then((ok) => {
+      if (!ok) {
+        C.Toast.show({
+          variant: 'error',
+          title: "Couldn't copy",
+          message: 'Select the text in the prompt and copy it manually.',
+        });
+        return false;
+      }
+
+      if (button) {
+        const label = button.querySelector('.btn__label');
+        if (label) {
+          const previous = label.textContent;
+          label.textContent = 'Copied';
+          setTimeout(() => {
+            label.textContent = previous;
+          }, 1600);
+        }
+      }
+
+      let message = prompt.title;
+      if (record) {
+        message = TOKEN_PATTERN.test(text)
+          ? 'Filled in from this project. Some placeholders had no value yet.'
+          : `Filled in with ${record.title}’s details.`;
+      } else if (TOKEN_PATTERN.test(text)) {
+        message = 'Placeholders like {{clientName}} were copied as-is.';
+      }
+      C.Toast.show({ variant: 'success', title: 'Copied to clipboard', message });
+      return true;
+    });
+  }
+
   /**
    * Build the prompt library panel.
    * @param {Object} [callbacks] { onChanged() }
@@ -91,17 +143,9 @@
       favouritesOnly: false,
     };
 
-    /** Placeholder values for this project, or null in the global library. */
-    function tokenValues() {
-      if (!inProject) return null;
-      const record = storage.get('projects', project.id) || project;
-      return StudioOS.projectShared.tokensFor(record, storage.getStages());
-    }
-
     /** The text to copy or preview: substituted in a project, literal outside. */
     function resolveBody(prompt) {
-      const values = tokenValues();
-      return values ? utils.applyTokens(prompt.body, values) : prompt.body;
+      return resolveProjectBody(prompt, inProject ? project : null);
     }
 
     const controls = { search: null, stage: null, chips: [], favourites: null };
@@ -367,38 +411,7 @@
     }
 
     function copyPrompt(prompt, button) {
-      const text = resolveBody(prompt);
-      copyText(text).then((ok) => {
-        if (!ok) {
-          C.Toast.show({
-            variant: 'error',
-            title: "Couldn't copy",
-            message: 'Select the text in the prompt and copy it manually.',
-          });
-          return;
-        }
-        if (button) {
-          const label = button.querySelector('.btn__label');
-          if (label) {
-            const previous = label.textContent;
-            label.textContent = 'Copied';
-            setTimeout(() => {
-              label.textContent = previous;
-            }, 1600);
-          }
-        }
-
-        let message = prompt.title;
-        if (inProject) {
-          const remaining = TOKEN_PATTERN.test(text);
-          message = remaining
-            ? 'Filled in from this project. Some placeholders had no value yet.'
-            : `Filled in with ${project.title}’s details.`;
-        } else if (TOKEN_PATTERN.test(text)) {
-          message = 'Placeholders like {{clientName}} were copied as-is.';
-        }
-        C.Toast.show({ variant: 'success', title: 'Copied to clipboard', message });
-      });
+      return copyResolvedPrompt(prompt, inProject ? project : null, button);
     }
 
     /** Show the whole prompt — substituted when opened inside a project. */
@@ -782,6 +795,80 @@
     return root;
   }
 
+  /**
+   * Compact, current-stage-only prompt surface for Project → Workflow.
+   * Records remain in the global library; this is a filtered read with the same
+   * token-aware copy behavior as the full Templates tab.
+   */
+  function buildContextual(project) {
+    const record = storage.get('projects', project.id) || project;
+    const stages = storage.getStages();
+    const stage = stages.filter((entry) => entry.key === record.currentStage)[0];
+    const prompts = storage
+      .getPrompts()
+      .filter((prompt) => prompt.stageKey === record.currentStage)
+      .sort((a, b) => a.title.localeCompare(b.title));
+
+    const manage = C.Button.create({
+      label: 'Manage prompts',
+      variant: 'ghost',
+      size: 'sm',
+      onClick: () => StudioOS.router.navigate('workflow', { tab: 'prompts' }),
+    });
+    const head = dom.el('div', { class: 'workflow-context__head' }, [
+      dom.el('div', {}, [
+        dom.el('h3', {
+          class: 'workflow-context__title',
+          text: `Prompts for ${stage ? stage.name : 'this stage'}`,
+        }),
+        dom.el('p', {
+          class: 'workflow-context__summary',
+          text: `${prompts.length} ${prompts.length === 1 ? 'prompt' : 'prompts'}`,
+        }),
+      ]),
+      manage,
+    ]);
+
+    const body = prompts.length
+      ? dom.el(
+          'div',
+          { class: 'workflow-context__list' },
+          prompts.map((prompt) => {
+            const copy = C.Button.create({
+              label: 'Copy',
+              variant: 'secondary',
+              size: 'sm',
+              icon: 'copy',
+              onClick: () => copyResolvedPrompt(prompt, record, copy),
+            });
+            return dom.el('article', { class: 'workflow-context__item' }, [
+              dom.el('div', { class: 'workflow-context__item-body' }, [
+                dom.el('h4', { class: 'workflow-context__item-title', text: prompt.title }),
+                dom.el('p', {
+                  class: 'workflow-context__item-copy',
+                  text: resolveProjectBody(prompt, record),
+                }),
+              ]),
+              copy,
+            ]);
+          })
+        )
+      : dom.el('p', {
+          class: 'section-card__empty',
+          text: 'No prompts are tagged to this stage yet.',
+        });
+
+    return C.Card.create({
+      className: 'workflow-context__section',
+      children: [head, body],
+    });
+  }
+
   StudioOS.modules = StudioOS.modules || {};
-  StudioOS.modules.promptLibrary = { build, copyText };
+  StudioOS.modules.promptLibrary = {
+    build,
+    buildContextual,
+    copyText,
+    resolveProjectBody,
+  };
 })((window.StudioOS = window.StudioOS || {}));
