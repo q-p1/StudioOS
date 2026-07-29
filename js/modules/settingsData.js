@@ -482,6 +482,8 @@
         // Reaching this callback requires the destructive confirmation above.
         // It is the only UI authority to replace protected corrupt primary data.
         allowProtectedOverwrite: true,
+        studioProfile: profile,
+        settings,
       });
       if (!result.ok && result.reason === 'conflict') return;
       if (!result.ok && result.reason === 'recovery-blocked') {
@@ -493,16 +495,14 @@
         });
         return;
       }
-      if (!result.ok && result.reason) {
+      if (!result.ok) {
         C.Toast.show({
           variant: 'error',
-          title: 'Reset incomplete',
-          message: 'The workspace was reset but could not be saved to this browser.',
+          title: 'Reset not saved',
+          message: 'StudioOS kept your previous workspace active. Free browser storage and try again.',
         });
+        return;
       }
-
-      if (profile) storage.updateStudioProfile(profile);
-      if (settings) storage.updateSettings(settings);
 
       // A factory reset restores the default theme; otherwise the kept settings
       // still describe the user's choice.
