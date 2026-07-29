@@ -477,8 +477,22 @@
       const profile = choice.key === 'factory' ? null : utils.deepClone(storage.getStudioProfile());
       const settings = choice.key === 'factory' ? null : utils.deepClone(storage.getSettings());
 
-      const result = storage.reset({ seed: choice.key === 'demo' ? 'demo' : 'empty' });
+      const result = storage.reset({
+        seed: choice.key === 'demo' ? 'demo' : 'empty',
+        // Reaching this callback requires the destructive confirmation above.
+        // It is the only UI authority to replace protected corrupt primary data.
+        allowProtectedOverwrite: true,
+      });
       if (!result.ok && result.reason === 'conflict') return;
+      if (!result.ok && result.reason === 'recovery-blocked') {
+        C.Toast.show({
+          variant: 'error',
+          title: 'Original data is still protected',
+          message: 'StudioOS could not replace it. Saving remains disabled in this tab.',
+          duration: 0,
+        });
+        return;
+      }
       if (!result.ok && result.reason) {
         C.Toast.show({
           variant: 'error',
