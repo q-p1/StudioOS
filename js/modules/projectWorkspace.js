@@ -213,6 +213,7 @@
           { class: 'workspace__identity' },
           [
             identity ? dom.el('span', { text: identity }) : null,
+            shared.sampleBadge(project),
             shared.stageBadge(project, stages),
             status,
           ].filter(Boolean)
@@ -220,6 +221,31 @@
       ]),
       metrics,
     ];
+
+    // Sample indicator: the badge above is the label, this is the explanation —
+    // what this project is, and where to go to be rid of it.
+    if (shared.isSample(project)) {
+      children.push(
+        dom.el('div', { class: 'workspace__notice workspace__notice--sample', attrs: { role: 'note' } }, [
+          dom.el('span', {
+            html: icons.get('info', { size: 16 }),
+            attrs: { 'aria-hidden': 'true' },
+          }),
+          dom.el('span', {
+            text:
+              'This is one of the sample projects included with StudioOS, not a real ' +
+              'booking of yours. It behaves like any other project, so it is safe to ' +
+              'experiment with.',
+          }),
+          C.Button.create({
+            label: 'Manage sample data',
+            variant: 'ghost',
+            size: 'sm',
+            onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
+          }),
+        ])
+      );
+    }
 
     // Archive indicator: an unmistakable notice, not just a badge.
     if (project.status === PROJECT_STATUS.ARCHIVED) {
@@ -360,7 +386,9 @@
       defRow('Status', statusLabels[project.status] || project.status),
       defRow('Workflow stage', `${stage.name} (${stage.order} of ${stages.length})`),
     ];
-    if (project.isSample) rows.push(defRow('Origin', 'Sample project included with StudioOS'));
+    if (shared.isSample(project)) {
+      rows.push(defRow('Origin', 'Sample project included with StudioOS'));
+    }
 
     const idRow = dom.el('div', { class: 'deflist__row' }, [
       dom.el('dt', { class: 'deflist__label', text: 'Project ID' }),

@@ -17,6 +17,7 @@
  *
  * Public API: StudioOS.projectShared
  *   Display helpers : stageFor · typeLabel · stageBadge · statusBadge · progressOf
+ *                     isSample · sampleBadge
  *   Rendering       : buildCard (list, workspace-adjacent views, Dashboard)
  *   Tokens          : tokensFor
  *   Data helper     : tasksFromTemplates
@@ -63,6 +64,33 @@
     const badge = C.Badge.create({ label: stage.name, variant: 'neutral', dot: true });
     badge.classList.add('stage-badge');
     badge.setAttribute('data-stage-order', String(stage.order));
+    return badge;
+  }
+
+  /**
+   * True only for the demo content StudioOS ships with. The check is strict on
+   * purpose: `isSample` is a boolean in the schema, so anything else — missing,
+   * null, a stray truthy value from a hand-edited file — is treated as the
+   * customer's own work. A real project must never be labelled Sample.
+   * @param {Object} project
+   * @returns {boolean}
+   */
+  function isSample(project) {
+    return !!project && project.isSample === true;
+  }
+
+  /**
+   * The "Sample" marker, or null for a real project. Shown wherever a project
+   * is named — the list, the Dashboard and the workspace header — so bundled
+   * example content can never be mistaken for a real booking.
+   * @param {Object} project
+   * @returns {HTMLElement|null}
+   */
+  function sampleBadge(project) {
+    if (!isSample(project)) return null;
+    const badge = C.Badge.create({ label: 'Sample', variant: 'info', icon: 'info' });
+    badge.classList.add('sample-badge');
+    badge.setAttribute('title', 'Example project included with StudioOS — not one of your own');
     return badge;
   }
 
@@ -281,10 +309,11 @@
       }),
     ]);
 
+    // Sample comes first: what a card IS matters before where it has reached.
     const badges = dom.el(
       'div',
       { class: 'project-card__badges' },
-      [stageBadge(project, stages), statusBadge(project)].filter(Boolean)
+      [sampleBadge(project), stageBadge(project, stages), statusBadge(project)].filter(Boolean)
     );
 
     const progressBlock = dom.el('div', { class: 'project-card__progress' }, [
@@ -347,7 +376,15 @@
         dataset: { projectId: project.id },
         // The whole card opens the project; the quick actions above opt out by
         // stopping propagation.
-        attrs: { role: 'button', tabindex: '0', 'aria-label': `Open ${project.title}` },
+        attrs: {
+          role: 'button',
+          tabindex: '0',
+          // An explicit name replaces the card's content for a screen reader, so
+          // "sample" has to be said here or the badge would be silent.
+          'aria-label': isSample(project)
+            ? `Open ${project.title}, sample project`
+            : `Open ${project.title}`,
+        },
         on: {
           click: (event) => {
             if (event.target.closest('.project-card__actions')) return;
@@ -853,6 +890,8 @@
     typeLabel,
     progressOf,
     buildCard,
+    isSample,
+    sampleBadge,
     stageBadge,
     statusBadge,
     tokensFor,

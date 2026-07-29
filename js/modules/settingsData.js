@@ -26,6 +26,8 @@
  *   - exportBackup({ onDone })   — serialize + download, toast the result
  *   - openImport({ onDone })     — pick a file → review → replace or merge
  *   - openReset({ onDone })      — demo / empty / factory reset
+ *   - sampleProjects()           — the bundled sample projects still in view
+ *   - removeSampleProjects({ onDone }) — confirm, then soft delete them
  *   - storageSummary()           — { bytes, text, percent, warn } for the meter
  *
  * @see docs/UX-Spec.md §5.13, §6.6, §6.7, §7.4, §7.5
@@ -569,6 +571,115 @@
   }
 
   /* ======================================================================= */
+  /* Sample content                                                          */
+  /* ======================================================================= */
+
+  /**
+   * The bundled sample projects still in the workspace. Soft-deleted records are
+   * already gone from every view, so they do not count.
+   * @returns {Array}
+   */
+  function sampleProjects() {
+    return storage
+      .getProjects()
+      .filter((project) => project.isSample === true && !project.deletedAt);
+  }
+
+  /**
+   * Remove the sample projects — without ever destroying them.
+   *
+   * This reuses the two patterns the app already trusts for this shape of
+   * action: the destructive confirmation above (which names the consequence and
+   * offers to export first), and the SOFT delete used by the per-project delete
+   * button (a `deletedAt` stamp, so the record leaves every view while staying
+   * in storage and in every backup). That is what makes the action safe to
+   * offer next to Export and Reset: it is reversible, and the toast carries the
+   * same Undo the single-project delete does.
+   *
+   * Sample prompts and resources are deliberately untouched — they are a
+   * reference library people keep and edit, not fictional bookings.
+   *
+   * @param {Object} [callbacks] { onDone() }
+   */
+  function removeSampleProjects(callbacks) {
+    const cb = callbacks || {};
+    const targets = sampleProjects();
+
+    if (!targets.length) {
+      C.Toast.show({
+        variant: 'info',
+        title: 'No sample projects',
+        message: 'Every project in your workspace is your own.',
+      });
+      if (typeof cb.onDone === 'function') cb.onDone();
+      return;
+    }
+
+    const noun = targets.length === 1 ? 'sample project' : `${targets.length} sample projects`;
+    confirmDestructive({
+      title: targets.length === 1 ? 'Remove the sample project?' : 'Remove the sample projects?',
+      lead:
+        `The ${noun} StudioOS came with will be removed from your project list. ` +
+        'Your own projects, and your prompts and resources, are not touched.',
+      detail:
+        'Nothing is erased. Exactly like deleting a project, each one stays in your data ' +
+        'and in any backup, and you can undo this straight afterwards.',
+      confirmLabel: targets.length === 1 ? 'Remove sample project' : 'Remove sample projects',
+      onConfirm: () => applySampleRemoval(targets.map((project) => project.id), cb),
+    });
+  }
+
+  /**
+   * Stamp every named project as deleted in ONE write, so the whole removal is a
+   * single undoable step rather than a dozen separate ones.
+   * @returns {boolean} whether the change was applied
+   */
+  function setSamplesDeleted(ids, deleted) {
+    const stamp = deleted ? new Date().toISOString() : null;
+    try {
+      storage.update((data) => {
+        data.projects.forEach((project) => {
+          if (ids.indexOf(project.id) === -1) return;
+          project.deletedAt = stamp;
+          if (deleted) project.updatedAt = stamp;
+        });
+      });
+      return true;
+    } catch (error) {
+      // A conflict or a failed write already raises its own persistent warning
+      // (see js/app.js), so this must not also claim success.
+      if (!storage.isConflictError(error) && !storage.isPersistenceError(error)) throw error;
+      return false;
+    }
+  }
+
+  function applySampleRemoval(ids, cb) {
+    if (!setSamplesDeleted(ids, true)) return;
+
+    C.Toast.show({
+      variant: 'info',
+      title: ids.length === 1 ? 'Sample project removed' : 'Sample projects removed',
+      message:
+        `${ids.length === 1 ? 'It stays' : 'They stay'} in your data and in any backup, ` +
+        'so nothing is lost.',
+      duration: 8000,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          if (!setSamplesDeleted(ids, false)) return;
+          C.Toast.show({
+            variant: 'success',
+            title: ids.length === 1 ? 'Sample project restored' : 'Sample projects restored',
+            message: 'Back in your project list, still labelled Sample.',
+          });
+          if (typeof cb.onDone === 'function') cb.onDone();
+        },
+      },
+    });
+    if (typeof cb.onDone === 'function') cb.onDone();
+  }
+
+  /* ======================================================================= */
   /* Shared confirmation                                                     */
   /* ======================================================================= */
 
@@ -623,6 +734,8 @@
     exportBackup,
     openImport,
     openReset,
+    sampleProjects,
+    removeSampleProjects,
     storageSummary,
     confirmDestructive,
   };
