@@ -97,10 +97,52 @@
   }
 
   /**
+   * Overdue task rows for one project (PRD FR-7).
+   *
+   * A task is overdue when it has a USABLE due date in the past and is not done.
+   * `utils.daysUntil` returns null for a missing or unparseable value, so a
+   * damaged date is skipped rather than producing NaN and corrupting the sort.
+   *
+   * The caller has already narrowed to active, undeleted projects, so archived,
+   * cancelled, completed and deleted projects contribute nothing.
+   */
+  function overdueTaskRows(project) {
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
+    const rows = [];
+
+    tasks.forEach((task) => {
+      if (!task || task.done) return;
+      const days = utils.daysUntil(task.dueDate);
+      if (days == null || days >= 0) return;
+      rows.push({
+        project,
+        task,
+        days,
+        overdue: true,
+        tab: 'workflow',
+        kind: 'task',
+        icon: 'warning',
+        what: task.label || 'Untitled task',
+        // The date itself, not just "5 days ago", so the row is unambiguous.
+        detail: `Task was due ${utils.formatDate(task.dueDate, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}`,
+      });
+    });
+
+    return rows;
+  }
+
+  /**
    * Build the "needs attention" rows, most urgent first.
    *
-   * Urgency is a single sort key (days until the thing happens), so an overdue
-   * delivery always outranks a shoot next week without any special-casing.
+   * Two sort keys. Anything overdue comes before anything merely upcoming, and
+   * within each group the closest date wins — so the most overdue task or
+   * delivery is always the first thing on the page, and a shoot next week can
+   * never appear above work that is already late.
+   *
    * Each row names the project, what is due, and when.
    */
   function computeAttention(projects) {
@@ -112,6 +154,7 @@
         rows.push({
           project,
           days: deadline,
+          overdue: deadline < 0,
           tab: 'workflow',
           kind: deadline < 0 ? 'overdue' : 'delivery',
           icon: deadline < 0 ? 'warning' : 'clock',
@@ -124,16 +167,23 @@
         rows.push({
           project,
           days: shoot,
+          overdue: false,
           tab: 'workflow',
           kind: 'shoot',
           icon: 'calendar',
           what: 'Shoot day',
         });
       }
+
+      overdueTaskRows(project).forEach((row) => rows.push(row));
     });
 
-    rows.sort((a, b) => a.days - b.days);
-    return rows.slice(0, ATTENTION_LIMIT);
+    rows.sort((a, b) => {
+      if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      return a.days - b.days;
+    });
+
+    return { rows: rows.slice(0, ATTENTION_LIMIT), total: rows.length };
   }
 
   /**
@@ -277,16 +327,22 @@
   /** One "needs attention" row: a real button that deep-links into the project. */
   function attentionRow(row) {
     const classes = ['attention-row'];
-    if (row.kind === 'overdue') classes.push('attention-row--overdue');
+    if (row.overdue) classes.push('attention-row--overdue');
+
+    // A task row says what the task is and when it was due; the other kinds keep
+    // the wording they always had.
+    const label =
+      row.kind === 'task'
+        ? `${row.project.title}: task “${row.what}” was due ${whenText(row.days)}. ` +
+          "Open the project's workflow."
+        : `${row.project.title}: ${row.what} ${whenText(row.days)}. Open the project's workflow.`;
 
     return dom.el(
       'button',
       {
         class: classes.join(' '),
         type: 'button',
-        attrs: {
-          'aria-label': `${row.project.title}: ${row.what} ${whenText(row.days)}. Open the project's workflow.`,
-        },
+        attrs: { 'aria-label': label },
         on: {
           click: () =>
             StudioOS.router.navigate('projects', { projectId: row.project.id, tab: row.tab }),
@@ -298,33 +354,55 @@
           html: icons.get(row.icon, { size: 16 }),
           attrs: { 'aria-hidden': 'true' },
         }),
-        dom.el('span', { class: 'attention-row__body' }, [
-          dom.el('span', { class: 'attention-row__title', text: row.project.title }),
-          dom.el('span', { class: 'attention-row__what', text: row.what }),
-        ]),
+        dom.el(
+          'span',
+          { class: 'attention-row__body' },
+          [
+            dom.el('span', { class: 'attention-row__title', text: row.project.title }),
+            dom.el('span', { class: 'attention-row__what', text: row.what }),
+            row.detail
+              ? dom.el('span', { class: 'attention-row__detail', text: row.detail })
+              : null,
+          ].filter(Boolean)
+        ),
         dom.el('span', { class: 'attention-row__when', text: whenText(row.days) }),
       ]
     );
   }
 
-  function buildAttention(rows, hasProjects) {
+  /**
+   * @param {{rows:Array, total:number}} attention — from computeAttention
+   * @param {boolean} hasProjects
+   */
+  function buildAttention(attention, hasProjects) {
+    const rows = attention.rows;
     if (!rows.length) {
       return sectionCard('Needs attention', [
         C.EmptyState.create({
           icon: 'check',
           title: hasProjects ? 'Nothing needs you today' : 'Nothing scheduled yet',
           description: hasProjects
-            ? 'No shoots or deliveries are due in the next week. A good day to edit, or to ' +
-              'chase the inquiries sitting in Discovery.'
-            : 'Once your projects have shoot dates and delivery deadlines, whatever is ' +
-              'closest will appear here.',
+            ? 'No overdue tasks, and no shoots or deliveries due in the next week. A good ' +
+              'day to edit, or to chase the inquiries sitting in Discovery.'
+            : 'Once your projects have shoot dates, delivery deadlines or task due dates, ' +
+              'whatever is closest will appear here.',
           compact: true,
         }),
       ]);
     }
-    return sectionCard('Needs attention', [
-      dom.el('div', { class: 'attention-list' }, rows.map(attentionRow)),
-    ]);
+
+    const children = [dom.el('div', { class: 'attention-list' }, rows.map(attentionRow))];
+    // Overdue tasks can outnumber the list, so say when items are being held
+    // back rather than letting a shoot date vanish without explanation.
+    if (attention.total > rows.length) {
+      children.push(
+        dom.el('p', {
+          class: 'section-card__note',
+          text: `Showing the ${rows.length} most urgent of ${attention.total} items.`,
+        })
+      );
+    }
+    return sectionCard('Needs attention', children);
   }
 
   function buildPipeline(pipeline, hasActive) {

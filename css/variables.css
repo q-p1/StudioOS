@@ -118,8 +118,17 @@
 
   --color-text-primary: #18181b;
   --color-text-secondary: #52525b;
-  --color-text-tertiary: #a1a1aa;
+  /* Tertiary text is real content (hints, timestamps, captions, placeholders),
+     so it must clear WCAG AA 4.5:1 at normal size. #a1a1aa managed only 2.23:1
+     on the app's own surfaces; this value clears 4.5 on every one of them while
+     staying two clear steps lighter than secondary. See --color-neutral-muted
+     for the decorative neutral that keeps the old lightness. */
+  --color-text-tertiary: #696972;
   --color-text-disabled: #c4c4c8;
+  /* Decoration only — never text. Borders on hover, stage-dot fallbacks and
+     similar marks, where lightness is the point and contrast rules do not
+     apply. Holds the value tertiary text used to have. */
+  --color-neutral-muted: #a1a1aa;
 
   /* Accent (iris/violet) */
   --color-accent: #5b5bd6;
@@ -190,8 +199,10 @@
 
     --color-text-primary: #ededef;
     --color-text-secondary: #a1a1aa;
-    --color-text-tertiary: #71717a;
+    /* AA at normal size: #71717a reached only 3.32:1 on dark surfaces. */
+    --color-text-tertiary: #8b8b94;
     --color-text-disabled: #52525b;
+    --color-neutral-muted: #71717a;
 
     --color-accent: #7c7cf0;
     --color-accent-hover: #8e8ef5;
@@ -232,8 +243,9 @@
 
   --color-text-primary: #18181b;
   --color-text-secondary: #52525b;
-  --color-text-tertiary: #a1a1aa;
+  --color-text-tertiary: #696972;
   --color-text-disabled: #c4c4c8;
+  --color-neutral-muted: #a1a1aa;
 
   --color-accent: #5b5bd6;
   --color-accent-hover: #5050c4;
@@ -266,8 +278,9 @@
 
   --color-text-primary: #ededef;
   --color-text-secondary: #a1a1aa;
-  --color-text-tertiary: #71717a;
+  --color-text-tertiary: #8b8b94;
   --color-text-disabled: #52525b;
+  --color-neutral-muted: #71717a;
 
   --color-accent: #7c7cf0;
   --color-accent-hover: #8e8ef5;

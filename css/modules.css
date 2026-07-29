@@ -102,7 +102,8 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  /* The whole card opens the project; quick actions stop propagation. */
+  /* Clicking the card surface opens the project (a mouse convenience — the
+     keyboard path is the title button); quick actions stop propagation. */
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
@@ -146,6 +147,27 @@
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
+}
+/* The card's one primary control lives inside the heading. It is a real button
+   stripped back to look exactly like the heading text it replaced, so the visual
+   design is unchanged while the accessibility tree gains a proper control. */
+.project-card__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+/* The global :focus-visible ring applies; a small radius keeps it snug to the
+   text rather than tracing the full-width block. */
+.project-card__open:focus-visible {
+  border-radius: var(--radius-sm);
 }
 .project-card__client {
   margin-top: 2px;
@@ -212,7 +234,7 @@
   width: 7px;
   height: 7px;
   border-radius: var(--radius-full);
-  background: var(--color-text-tertiary);
+  background: var(--color-neutral-muted);
 }
 .stage-badge[data-stage-order="1"] .stage-badge__dot { background: var(--color-stage-1); }
 .stage-badge[data-stage-order="2"] .stage-badge__dot { background: var(--color-stage-2); }
@@ -568,7 +590,7 @@
   height: 7px;
   flex: 0 0 auto;
   border-radius: var(--radius-full);
-  background: var(--color-text-tertiary);
+  background: var(--color-neutral-muted);
 }
 .stage-row__dot[data-stage-order="1"] { background: var(--color-stage-1); }
 .stage-row__dot[data-stage-order="2"] { background: var(--color-stage-2); }
@@ -780,7 +802,7 @@
   width: 9px;
   height: 9px;
   border-radius: var(--radius-full);
-  background: var(--color-text-tertiary);
+  background: var(--color-neutral-muted);
 }
 .stage-card__dot[data-stage-order="1"] { background: var(--color-stage-1); }
 .stage-card__dot[data-stage-order="2"] { background: var(--color-stage-2); }
@@ -840,6 +862,21 @@
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
   white-space: nowrap;
+}
+/* Optional per-task due date. Overdue is stated in the wording too, so the
+   colour is reinforcement rather than the only signal. */
+.task-row__due {
+  flex: 0 0 auto;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.task-row__due.is-overdue {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+.task-row__due[hidden] {
+  display: none;
 }
 .task-row__actions {
   display: flex;
@@ -1064,7 +1101,7 @@
   width: 9px;
   height: 9px;
   border-radius: var(--radius-full);
-  background: var(--color-text-tertiary);
+  background: var(--color-neutral-muted);
 }
 .stage-panel__dot[data-stage-order="1"] { background: var(--color-stage-1); }
 .stage-panel__dot[data-stage-order="2"] { background: var(--color-stage-2); }
@@ -1599,6 +1636,18 @@
   white-space: nowrap;
 }
 .attention-row__what {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+/* Overdue task rows name the task, so the label can be long — keep it to one
+   line rather than letting the row grow. */
+.attention-row--overdue .attention-row__what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The due date itself, under the task label. */
+.attention-row__detail {
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
