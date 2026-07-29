@@ -292,6 +292,110 @@
       field.focus();
     }
 
+    /* --------------------------------------------------------------------- */
+    /* Task due dates                                                        */
+    /* --------------------------------------------------------------------- */
+
+    /**
+     * A task's due date is optional and belongs to THIS project's task alone —
+     * the stage templates carry no dates, so nothing here can change the
+     * workflow definition or another project. Available on template-derived and
+     * custom tasks alike.
+     */
+
+    /** `yyyy-mm-dd` for a native date input, in local time. Empty when unset. */
+    function dateInputValue(value) {
+      const date = utils.parseDate(value);
+      if (!date) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    /**
+     * What to show beside a task for its due date.
+     * An unparseable stored value yields no text rather than "Invalid Date".
+     * @returns {{text:string, overdue:boolean}}
+     */
+    function dueInfo(task) {
+      if (!task.dueDate) return { text: '', overdue: false };
+      const days = utils.daysUntil(task.dueDate);
+      if (days == null) return { text: '', overdue: false };
+      const date = utils.formatDate(task.dueDate, TASK_DATE_OPTS);
+      // A finished task is never overdue, however late it was completed.
+      if (task.done) return { text: `Due ${date}`, overdue: false };
+      if (days < 0) return { text: `Overdue · was due ${date}`, overdue: true };
+      if (days === 0) return { text: 'Due today', overdue: false };
+      if (days === 1) return { text: 'Due tomorrow', overdue: false };
+      return { text: `Due ${date}`, overdue: false };
+    }
+
+    function openDueDateEditor(task) {
+      const had = !!task.dueDate;
+
+      const field = C.Input.create({
+        label: 'Due date',
+        type: 'date',
+        value: dateInputValue(task.dueDate),
+        helperText: 'Optional. Incomplete tasks past their date appear on your Dashboard.',
+      });
+
+      function apply(value) {
+        task.dueDate = value || null;
+        persist();
+        renderTaskList();
+        modal.close();
+        C.Toast.show({
+          variant: 'success',
+          title: value ? 'Due date set' : 'Due date cleared',
+          message: task.label,
+        });
+        focusTaskAction(task.id, 'due');
+      }
+
+      const cancel = C.Button.create({
+        label: 'Cancel',
+        variant: 'ghost',
+        onClick: () => modal.close(),
+      });
+      const clear = had
+        ? C.Button.create({
+            label: 'Clear due date',
+            variant: 'secondary',
+            onClick: () => apply(null),
+          })
+        : null;
+      const save = C.Button.create({
+        label: 'Save',
+        variant: 'primary',
+        onClick: () => apply(field.getValue()),
+      });
+
+      const form = dom.el(
+        'form',
+        {
+          on: {
+            submit: (event) => {
+              event.preventDefault();
+              apply(field.getValue());
+            },
+          },
+        },
+        field
+      );
+
+      const modal = C.Modal.create({
+        title: had ? 'Edit due date' : 'Add a due date',
+        size: 'sm',
+        body: dom.el('div', { class: 'confirm-body' }, [
+          dom.el('p', { class: 'confirm-body__note', text: `“${task.label}”` }),
+          form,
+        ]),
+        footer: [cancel, clear, save].filter(Boolean),
+      });
+      modal.open();
+      field.focus();
+    }
+
     function deleteCustomTask(task) {
       if (!task.custom) return;
       const tasks = orderedStageTasks();
@@ -333,12 +437,20 @@
 
     function buildTaskRow(task, index, tasks) {
       const meta = dom.el('span', { class: 'task-row__meta' });
+      const dueEl = dom.el('span', { class: 'task-row__due', hidden: true });
 
       function syncMeta() {
         meta.textContent =
           task.done && task.doneAt
             ? `Completed ${utils.formatDate(task.doneAt, TASK_DATE_OPTS)}`
             : '';
+
+        // Overdue is carried by the wording as well as the colour, so it does not
+        // depend on colour alone. Completing a task clears it immediately.
+        const due = dueInfo(task);
+        dueEl.textContent = due.text;
+        dueEl.hidden = !due.text;
+        dueEl.classList.toggle('is-overdue', due.overdue);
       }
 
       const checkbox = C.Checkbox.create({
@@ -358,7 +470,24 @@
       const badges = task.custom
         ? C.Badge.create({ label: 'Custom', variant: 'neutral' })
         : null;
-      const actions = task.custom
+
+      // Every task can carry a due date — template-derived ones included.
+      const dueLabel = task.dueDate
+        ? `Change the due date for “${task.label}”`
+        : `Set a due date for “${task.label}”`;
+      const dueButton = C.IconButton.create({
+        icon: 'calendar',
+        ariaLabel: dueLabel,
+        size: 'sm',
+        onClick: () => openDueDateEditor(task),
+      });
+      dueButton.dataset.taskId = task.id;
+      dueButton.dataset.action = 'due';
+      dueButton.setAttribute('title', dueLabel);
+
+      // Reordering, renaming and deleting stay limited to custom tasks: a
+      // template-derived task's label and position come from the workflow.
+      const customActions = task.custom
         ? [
             {
               icon: 'chevronUp',
@@ -409,10 +538,9 @@
         [
           checkbox,
           badges,
+          dueEl,
           meta,
-          actions.length
-            ? dom.el('div', { class: 'task-row__actions' }, actions)
-            : null,
+          dom.el('div', { class: 'task-row__actions' }, [dueButton].concat(customActions)),
         ].filter(Boolean)
       );
       syncMeta();
