@@ -29,9 +29,8 @@
 
   /** How far ahead "this week" looks. */
   const WEEK_DAYS = 7;
-  /** How many rows the attention list and recent row show before stopping. */
+  /** How many rows the separate attention list shows before stopping. */
   const ATTENTION_LIMIT = 6;
-  const RECENT_LIMIT = 4;
 
   let container = null;
 
@@ -144,12 +143,51 @@
       }));
   }
 
-  function recentProjects(projects) {
-    return projects
-      .filter((p) => p.status !== PROJECT_STATUS.ARCHIVED)
+  /** The next date customers need to see for an active project. */
+  function nextKeyDate(project) {
+    const deliveryDays = utils.daysUntil(project.deliveryDeadline);
+    if (deliveryDays != null && deliveryDays < 0) {
+      return {
+        label: 'Delivery overdue',
+        value: project.deliveryDeadline,
+        days: deliveryDays,
+      };
+    }
+
+    const candidates = [
+      {
+        label: 'Session',
+        value: project.sessionDate,
+        days: utils.daysUntil(project.sessionDate),
+      },
+      {
+        label: 'Delivery',
+        value: project.deliveryDeadline,
+        days: deliveryDays,
+      },
+    ].filter((entry) => entry.days != null);
+    const upcoming = candidates
+      .filter((entry) => entry.days >= 0)
+      .sort((a, b) => a.days - b.days);
+    if (upcoming.length) return upcoming[0];
+
+    const past = candidates.sort((a, b) => b.days - a.days);
+    return past.length
+      ? Object.assign({}, past[0], { label: `${past[0].label} passed` })
+      : null;
+  }
+
+  function dashboardProjects(projects) {
+    return activeProjects(projects)
       .slice()
-      .sort((a, b) => (utils.parseDate(b.updatedAt) || 0) - (utils.parseDate(a.updatedAt) || 0))
-      .slice(0, RECENT_LIMIT);
+      .sort((a, b) => {
+        const ad = nextKeyDate(a);
+        const bd = nextKeyDate(b);
+        if (ad && bd) return ad.days - bd.days;
+        if (ad) return -1;
+        if (bd) return 1;
+        return (utils.parseDate(b.updatedAt) || 0) - (utils.parseDate(a.updatedAt) || 0);
+      });
   }
 
   /* ======================================================================= */
@@ -317,19 +355,90 @@
     ]);
   }
 
-  function buildRecent(projects, stages) {
-    if (!projects.length) return null;
+  function buildActiveProjects(projects, stages) {
+    const body = projects.length
+      ? dom.el(
+          'ul',
+          {
+            class: 'active-project-list',
+            attrs: {
+              role: 'list',
+              'aria-label': `${projects.length} active ${
+                projects.length === 1 ? 'project' : 'projects'
+              }`,
+            },
+          },
+          projects.map((project) => {
+            const next = nextKeyDate(project);
+            const stage = shared.stageFor(project.currentStage, stages);
+            const identity = [project.clientName, shared.typeLabel(project)]
+              .filter(Boolean)
+              .join(' · ');
+            const dateText = next
+              ? `${next.label} ${whenText(next.days)} · ${utils.formatDate(next.value, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}`
+              : 'No session or delivery date set';
+
+            return dom.el(
+              'li',
+              { class: 'active-project-list__item' },
+              dom.el(
+                'button',
+                {
+                  class: 'active-project-row',
+                  type: 'button',
+                  attrs: {
+                    'aria-label':
+                      `${project.title}, ${identity || 'no client details'}, ` +
+                      `${stage.name}, ${dateText}. Open project.`,
+                  },
+                  on: {
+                    click: () =>
+                      StudioOS.router.navigate('projects', { projectId: project.id }),
+                  },
+                },
+                [
+                  dom.el('span', { class: 'active-project-row__identity' }, [
+                    dom.el('span', {
+                      class: 'active-project-row__title',
+                      text: project.title,
+                    }),
+                    dom.el('span', {
+                      class: 'active-project-row__client',
+                      text: identity || 'No client details',
+                    }),
+                  ]),
+                  shared.stageBadge(project, stages),
+                  dom.el('span', {
+                    class:
+                      'active-project-row__date' +
+                      (next && next.label === 'Delivery overdue' ? ' is-overdue' : ''),
+                    text: dateText,
+                  }),
+                  dom.el('span', {
+                    class: 'active-project-row__arrow',
+                    html: icons.get('arrowRight', { size: 16 }),
+                    attrs: { 'aria-hidden': 'true' },
+                  }),
+                ]
+              )
+            );
+          })
+        )
+      : C.EmptyState.create({
+          icon: 'projects',
+          title: 'No active projects',
+          description:
+            'Completed, archived, and cancelled projects stay available in Projects.',
+          compact: true,
+        });
+
     return sectionCard(
-      'Recent projects',
-      [
-        dom.el(
-          'div',
-          { class: 'dash__recent' },
-          // Read-only overview: no quick actions on these cards, so the
-          // Dashboard cannot become a second place that edits projects.
-          projects.map((project) => shared.buildCard(project, stages, { actions: false }))
-        ),
-      ],
+      'Active projects',
+      [body],
       C.Button.create({
         label: 'All projects',
         variant: 'ghost',
@@ -455,7 +564,7 @@
             buildAttention(attention, projects.length > 0),
             buildPipeline(pipeline, stats.active > 0),
           ]),
-          buildRecent(recentProjects(projects), stages),
+          buildActiveProjects(dashboardProjects(projects), stages),
           buildQuickActions(),
         ].filter(Boolean)
       )

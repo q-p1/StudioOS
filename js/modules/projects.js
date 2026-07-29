@@ -40,7 +40,7 @@
   const { dom, storage, constants, utils } = StudioOS;
   const C = StudioOS.components;
   const shared = StudioOS.projectShared;
-  const { PROJECT_STATUS } = constants;
+  const { PROJECT_STATUS, PROJECT_TYPES } = constants;
 
   /** Which projects the list is showing. */
   const SCOPES = [
@@ -63,12 +63,13 @@
     layout: 'grid',
     query: '',
     stage: 'all',
+    type: 'all',
     scope: 'active',
     sort: 'updated',
   };
 
   /** Long-lived toolbar controls, so filters can be reset without a rebuild. */
-  const controls = { search: null, stage: null, scope: null, sort: null };
+  const controls = { search: null, stage: null, type: null, scope: null, sort: null };
 
   let pageContainer = null;
   let currentView = 'list';
@@ -147,6 +148,9 @@
     if (view.stage !== 'all') {
       list = list.filter((project) => project.currentStage === view.stage);
     }
+    if (view.type !== 'all') {
+      list = list.filter((project) => project.type === view.type);
+    }
     if (needle) {
       list = list.filter((project) => matchesQuery(project, needle));
     }
@@ -160,9 +164,11 @@
   function clearFilters() {
     view.query = '';
     view.stage = 'all';
+    view.type = 'all';
     view.scope = 'active';
     if (controls.search) controls.search.input.value = '';
     if (controls.stage) controls.stage.input.value = 'all';
+    if (controls.type) controls.type.input.value = 'all';
     if (controls.scope) controls.scope.input.value = 'active';
     renderResults();
   }
@@ -186,7 +192,12 @@
     }
 
     // The archived view, with nothing archived.
-    if (view.scope === 'archived' && !view.query.trim() && view.stage === 'all') {
+    if (
+      view.scope === 'archived' &&
+      !view.query.trim() &&
+      view.stage === 'all' &&
+      view.type === 'all'
+    ) {
       return C.EmptyState.create({
         icon: 'archive',
         title: 'No archived projects',
@@ -307,6 +318,18 @@
       }
     );
 
+    controls.type = toolbarSelect(
+      'Filter by project type',
+      [{ value: 'all', label: 'All types' }].concat(
+        PROJECT_TYPES.map((type) => ({ value: type.key, label: type.name }))
+      ),
+      view.type,
+      (value) => {
+        view.type = value;
+        renderResults();
+      }
+    );
+
     controls.sort = toolbarSelect('Sort projects', SORTS, view.sort, (value) => {
       view.sort = value;
       renderResults();
@@ -316,6 +339,7 @@
       controls.search,
       controls.scope,
       controls.stage,
+      controls.type,
       controls.sort,
       dom.el('div', { class: 'projects__toolbar-spacer' }),
       buildViewToggle(),
@@ -386,6 +410,10 @@
     if (view.stage !== 'all' && view.stage !== project.currentStage) {
       view.stage = 'all';
       if (controls.stage) controls.stage.input.value = 'all';
+    }
+    if (view.type !== 'all' && view.type !== project.type) {
+      view.type = 'all';
+      if (controls.type) controls.type.input.value = 'all';
     }
     flagAndRender(project.id);
   }

@@ -841,6 +841,91 @@
   color: var(--color-text-tertiary);
   white-space: nowrap;
 }
+.task-row__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+  opacity: 0.55;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+}
+.task-row:hover .task-row__actions,
+.task-row:focus-within .task-row__actions {
+  opacity: 1;
+}
+
+/* Current-stage prompts and shared project resources. */
+.workflow-context {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.workflow-context__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.workflow-context__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.workflow-context__title {
+  font-size: var(--font-size-h3);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.workflow-context__summary {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+}
+.workflow-context__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.workflow-context__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+.workflow-context__item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.workflow-context__item-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.workflow-context__item-title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+.workflow-context__item-copy {
+  display: -webkit-box;
+  margin-top: var(--space-1);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: pre-wrap;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-small);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.workflow-context__item-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: 0 0 auto;
+}
 
 /* --- Auto-save indicator ------------------------------------------------- */
 .workflow__saved {
@@ -1568,11 +1653,71 @@
   text-align: right;
 }
 
-/* --- Recent projects + quick actions ------------------------------------- */
-.dash__recent {
+/* --- Active projects + quick actions ------------------------------------- */
+.active-project-list {
+  display: flex;
+  flex-direction: column;
+  max-height: min(520px, 62vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  list-style: none;
+  scrollbar-gutter: stable;
+}
+.active-project-list__item + .active-project-list__item {
+  border-top: 1px solid var(--color-border);
+}
+.active-project-row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: minmax(180px, 1fr) auto minmax(220px, auto) 18px;
+  align-items: center;
   gap: var(--space-4);
+  width: 100%;
+  min-height: 60px;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-text-primary);
+  text-align: left;
+  background: var(--color-surface);
+  border: 0;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+.active-project-row:hover {
+  background: var(--color-bg-sunken);
+}
+.active-project-row__identity {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.active-project-row__title {
+  overflow: hidden;
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.active-project-row__client,
+.active-project-row__date {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.active-project-row__client {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.active-project-row__date {
+  text-align: right;
+}
+.active-project-row__date.is-overdue {
+  color: var(--color-danger);
+  font-weight: var(--font-weight-medium);
+}
+.active-project-row__arrow {
+  display: inline-flex;
+  color: var(--color-text-tertiary);
 }
 .quick-actions {
   display: grid;
@@ -2124,6 +2269,13 @@
   .dash__columns {
     grid-template-columns: minmax(0, 1fr);
   }
+  .workflow-context {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .active-project-row {
+    grid-template-columns: minmax(160px, 1fr) auto minmax(190px, auto) 18px;
+    gap: var(--space-3);
+  }
   .settings {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
@@ -2141,5 +2293,18 @@
 @media (max-width: 767px) {
   .dash__stats {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .active-project-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .active-project-row .stage-badge {
+    justify-self: end;
+  }
+  .active-project-row__date {
+    grid-column: 1 / -1;
+    text-align: left;
+  }
+  .active-project-row__arrow {
+    display: none;
   }
 }

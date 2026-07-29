@@ -99,6 +99,13 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
+  /** Keep a finite numeric value, or null for empty/malformed input. */
+  function numberOrNull(value) {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
   /** Keep an ISO/date-like string, or null. Never throws on junk. */
   function dateOrNull(value) {
     if (value == null || value === '') return null;
@@ -155,7 +162,7 @@
 
       // Commercials & logistics (tracking only — no invoicing, PRD NG8)
       location: str(i.location),
-      amount: i.amount == null || i.amount === '' ? null : Number(i.amount),
+      amount: numberOrNull(i.amount),
       currency: str(i.currency, 'USD'),
       deliverables: str(i.deliverables),
 

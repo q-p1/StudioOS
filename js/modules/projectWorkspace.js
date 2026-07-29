@@ -130,7 +130,12 @@
       variant: 'secondary',
       size: 'sm',
       icon: 'edit',
-      onClick: () => shared.openForm(project, { onSaved: () => refresh() }),
+      onClick: () => {
+        if (!storage.flushEditors().ok) return;
+        shared.openForm(currentProject() || project, {
+          onSaved: () => refresh(),
+        });
+      },
     });
     const duplicate = C.Button.create({
       label: 'Duplicate',
@@ -298,6 +303,7 @@
     if (project.clientPhone) rows.push(defRow('Phone', project.clientPhone));
     if (project.location) rows.push(defRow('Location', project.location));
     if (project.deliverables) rows.push(defRow('Deliverables', project.deliverables));
+    if (project.notes) rows.push(defRow('Notes', project.notes));
     const amount = formatAmount(project);
     if (amount) rows.push(defRow('Amount', amount));
 

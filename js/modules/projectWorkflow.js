@@ -2,7 +2,8 @@
  * StudioOS — Workflow engine (the Workflow tab of a project)
  * ============================================================================
  * Moves one project through the eight fixed stages: see where it stands, tick
- * off the stage's tasks, keep notes for that stage, and move on when ready.
+ * off the stage's tasks, use current-stage prompts and linked resources, keep
+ * notes for that stage, and move on when ready.
  *
  * The eight stages come from the persistence layer (`storage.getStages()`), which
  * is seeded from the frozen PRD pipeline: Inquiry → Discovery → Booking →
@@ -161,7 +162,176 @@
     /* Task checklist                                                        */
     /* --------------------------------------------------------------------- */
 
-    function buildTaskRow(task) {
+    const taskListHost = dom.el('div', { class: 'task-list' });
+
+    function orderedStageTasks() {
+      return tasksInStage()
+        .map((task, index) => ({ task, index }))
+        .sort((a, b) => {
+          const order = (a.task.order || 0) - (b.task.order || 0);
+          return order || a.index - b.index;
+        })
+        .map((entry) => entry.task);
+    }
+
+    function reindexStageTasks(tasks) {
+      (tasks || orderedStageTasks()).forEach((task, index) => {
+        task.order = index;
+      });
+    }
+
+    function focusTaskAction(taskId, action) {
+      const target = Array.from(
+        taskListHost.querySelectorAll('[data-task-id][data-action]')
+      ).find(
+        (button) =>
+          button.dataset.taskId === String(taskId) &&
+          button.dataset.action === action
+      );
+      if (target) target.focus();
+    }
+
+    function moveCustomTask(task, offset) {
+      const tasks = orderedStageTasks();
+      const index = tasks.indexOf(task);
+      const nextIndex = index + offset;
+      if (!task.custom || index === -1 || nextIndex < 0 || nextIndex >= tasks.length) return;
+      tasks.splice(index, 1);
+      tasks.splice(nextIndex, 0, task);
+      reindexStageTasks(tasks);
+      persist();
+      renderTaskList();
+      focusTaskAction(task.id, offset < 0 ? 'up' : 'down');
+    }
+
+    function openTaskEditor(task) {
+      const isEdit = !!task;
+      const field = C.Input.create({
+        label: 'Task',
+        required: true,
+        value: isEdit ? task.label : '',
+        placeholder: 'Add a one-off task for this project',
+      });
+      const save = C.Button.create({
+        label: isEdit ? 'Save task' : 'Add task',
+        variant: 'primary',
+        onClick: () => submit(),
+      });
+      const cancel = C.Button.create({
+        label: 'Cancel',
+        variant: 'ghost',
+        onClick: () => modal.close(),
+      });
+
+      function validate() {
+        const valid = !!field.getValue().trim();
+        save.setDisabled(!valid);
+        return valid;
+      }
+
+      function submit() {
+        const label = field.getValue().trim();
+        if (!label) {
+          field.setError('Give the task a label.');
+          field.focus();
+          return;
+        }
+
+        let savedTask = task;
+        if (isEdit) {
+          savedTask.label = label;
+        } else {
+          const tasks = orderedStageTasks();
+          savedTask = StudioOS.schema.createTask({
+            stage: stage.key,
+            label,
+            custom: true,
+            order: tasks.length,
+          });
+          record.tasks.push(savedTask);
+        }
+
+        reindexStageTasks();
+        persist();
+        renderTaskList();
+        refreshProgress();
+        modal.close();
+        C.Toast.show({
+          variant: 'success',
+          title: isEdit ? 'Task updated' : 'Task added',
+          message: savedTask.label,
+        });
+        focusTaskAction(savedTask.id, isEdit ? 'edit' : 'delete');
+      }
+
+      field.input.addEventListener('input', () => {
+        if (field.getValue().trim()) field.setError(null);
+        validate();
+      });
+
+      const form = dom.el(
+        'form',
+        {
+          on: {
+            submit: (event) => {
+              event.preventDefault();
+              submit();
+            },
+          },
+        },
+        field
+      );
+      const modal = C.Modal.create({
+        title: isEdit ? 'Edit custom task' : `Add a task to ${stage.name}`,
+        size: 'sm',
+        body: form,
+        footer: [cancel, save],
+      });
+      modal.open();
+      validate();
+      field.focus();
+    }
+
+    function deleteCustomTask(task) {
+      if (!task.custom) return;
+      const tasks = orderedStageTasks();
+      const stageIndex = tasks.indexOf(task);
+      const recordIndex = record.tasks.indexOf(task);
+      if (stageIndex === -1 || recordIndex === -1) return;
+
+      const removed = record.tasks.splice(recordIndex, 1)[0];
+      reindexStageTasks();
+      persist();
+      renderTaskList();
+      refreshProgress();
+
+      C.Toast.show({
+        variant: 'info',
+        title: 'Custom task deleted',
+        message: removed.label,
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: () => {
+            const current = orderedStageTasks();
+            current.splice(Math.min(stageIndex, current.length), 0, removed);
+            if (record.tasks.indexOf(removed) === -1) record.tasks.push(removed);
+            reindexStageTasks(current);
+            persist();
+            renderTaskList();
+            refreshProgress();
+            C.Toast.show({
+              variant: 'success',
+              title: 'Task restored',
+              message: removed.label,
+            });
+            focusTaskAction(removed.id, 'delete');
+          },
+        },
+      });
+    }
+
+    function buildTaskRow(task, index, tasks) {
       const meta = dom.el('span', { class: 'task-row__meta' });
 
       function syncMeta() {
@@ -185,23 +355,102 @@
         },
       });
 
-      const row = dom.el('div', { class: `task-row${task.done ? ' is-done' : ''}` }, [
-        checkbox,
-        meta,
-      ]);
+      const badges = task.custom
+        ? C.Badge.create({ label: 'Custom', variant: 'neutral' })
+        : null;
+      const actions = task.custom
+        ? [
+            {
+              icon: 'chevronUp',
+              action: 'up',
+              label: `Move “${task.label}” up`,
+              disabled: index === 0,
+              run: () => moveCustomTask(task, -1),
+            },
+            {
+              icon: 'chevronDown',
+              action: 'down',
+              label: `Move “${task.label}” down`,
+              disabled: index === tasks.length - 1,
+              run: () => moveCustomTask(task, 1),
+            },
+            {
+              icon: 'edit',
+              action: 'edit',
+              label: `Edit “${task.label}”`,
+              run: () => openTaskEditor(task),
+            },
+            {
+              icon: 'trash',
+              action: 'delete',
+              label: `Delete “${task.label}”`,
+              danger: true,
+              run: () => deleteCustomTask(task),
+            },
+          ].map((spec) => {
+            const button = C.IconButton.create({
+              icon: spec.icon,
+              ariaLabel: spec.label,
+              size: 'sm',
+              disabled: !!spec.disabled,
+              className: spec.danger ? 'icon-btn--danger' : '',
+              onClick: spec.run,
+            });
+            button.dataset.taskId = task.id;
+            button.dataset.action = spec.action;
+            button.setAttribute('title', spec.label);
+            return button;
+          })
+        : [];
+
+      const row = dom.el(
+        'div',
+        { class: `task-row${task.done ? ' is-done' : ''}` },
+        [
+          checkbox,
+          badges,
+          meta,
+          actions.length
+            ? dom.el('div', { class: 'task-row__actions' }, actions)
+            : null,
+        ].filter(Boolean)
+      );
       syncMeta();
       return row;
     }
 
-    function buildTaskList() {
-      const tasks = tasksInStage().slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    function renderTaskList() {
+      const tasks = orderedStageTasks();
+      dom.clear(taskListHost);
       if (!tasks.length) {
-        return dom.el('p', {
-          class: 'section-card__empty',
-          text: 'This stage has no tasks yet.',
-        });
+        taskListHost.append(
+          dom.el('p', {
+            class: 'section-card__empty',
+            text: 'This stage has no tasks yet.',
+          })
+        );
+        return;
       }
-      return dom.el('div', { class: 'task-list' }, tasks.map(buildTaskRow));
+      tasks.forEach((task, index) => {
+        taskListHost.append(buildTaskRow(task, index, tasks));
+      });
+    }
+
+    function buildTaskSection() {
+      renderTaskList();
+      return sectionCard(
+        `${stage.name} tasks`,
+        [
+          taskListHost,
+          C.Button.create({
+            label: 'Add task',
+            variant: 'ghost',
+            size: 'sm',
+            icon: 'plus',
+            onClick: () => openTaskEditor(null),
+          }),
+        ]
+      );
     }
 
     /* --------------------------------------------------------------------- */
@@ -444,7 +693,11 @@
     const root = dom.el('div', { class: 'workflow' }, [
       overview,
       currentCard,
-      sectionCard(`${stage.name} tasks`, buildTaskList()),
+      buildTaskSection(),
+      dom.el('div', { class: 'workflow-context' }, [
+        StudioOS.modules.promptLibrary.buildContextual(record),
+        StudioOS.modules.projectResources.buildContextual(record),
+      ]),
       buildNotes(),
       buildActions(),
     ]);
