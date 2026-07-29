@@ -86,6 +86,13 @@
     listeners: [],
   };
 
+  /**
+   * Editor modules may hold the newest field value above the storage layer
+   * during their short typing debounce. Each registered callback synchronously
+   * hands that value to storage before an explicit flush or navigation.
+   */
+  const editorFlushers = [];
+
   /* ----------------------------------------------------------------------- */
   /* Raw localStorage access — the ONLY place window.localStorage is touched */
   /* ----------------------------------------------------------------------- */
@@ -207,6 +214,54 @@
     if (!state.persistenceFailure) return;
     state.persistenceFailure = null;
     notify('save-recovered');
+  }
+
+  function registerEditorFlush(flusher) {
+    if (typeof flusher !== 'function') return utils.noop;
+    editorFlushers.push(flusher);
+    return function unregisterEditorFlush() {
+      const index = editorFlushers.indexOf(flusher);
+      if (index !== -1) editorFlushers.splice(index, 1);
+    };
+  }
+
+  /**
+   * Commit every pending editor buffer, then confirm the resulting envelope is
+   * durable. A failed callback remains owned by its editor for a later retry.
+   *
+   * @returns {{ok:boolean, flushed:number, reason?:string, error?:Error}}
+   */
+  function flushEditors() {
+    let flushed = 0;
+    let firstError = null;
+
+    editorFlushers.slice().forEach((flusher) => {
+      try {
+        if (flusher() !== false) flushed += 1;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    });
+
+    if (firstError) {
+      return {
+        ok: false,
+        flushed,
+        reason: isConflictError(firstError)
+          ? 'conflict'
+          : isPersistenceError(firstError)
+            ? firstError.reason
+            : 'editor-flush-failed',
+        error: firstError,
+      };
+    }
+
+    if (flushed) {
+      const saved = save({ immediate: true });
+      if (!saved.ok) return Object.assign({ flushed }, saved);
+    }
+
+    return { ok: true, flushed };
   }
 
   /**
@@ -563,6 +618,8 @@
 
   /** Flush any pending debounced write (e.g. before export). */
   function flush() {
+    const editors = flushEditors();
+    if (!editors.ok) return editors;
     return save({ immediate: true });
   }
 
@@ -745,18 +802,20 @@
 
   /** Shallow-merge partial settings. */
   function updateSettings(partial) {
-    assertFreshForMutation();
     const data = getData();
     data.settings = Object.assign({}, data.settings, partial || {});
+    // Preserve the attempted value in memory/export even if a newer tab is
+    // detected. The freshness guard still blocks the durable stale write.
+    assertFreshForMutation();
     markChanged('settings');
     return data.settings;
   }
 
   /** Shallow-merge partial studio profile. */
   function updateStudioProfile(partial) {
-    assertFreshForMutation();
     const data = getData();
     data.studioProfile = Object.assign({}, data.studioProfile, partial || {});
+    assertFreshForMutation();
     markChanged('studioProfile');
     return data.studioProfile;
   }
@@ -874,6 +933,20 @@
     next.version = schema.CURRENT_VERSION;
     next.exportedAt = null;
 
+    // Merge combines retained and incoming records, so validate that complete
+    // result—not only the uploaded file—before it can become live or durable.
+    const completeValidation = schema.validateEnvelope(next);
+    if (!completeValidation.valid) {
+      return {
+        ok: false,
+        errors: completeValidation.errors,
+        warnings: inspected.warnings.concat(completeValidation.warnings),
+        conflicts,
+        applied: false,
+        saved: false,
+      };
+    }
+
     const previousDirty = state.dirty;
     state.data = next;
     state.dirty = true;
@@ -921,6 +994,8 @@
     subscribe,
     isConflictError,
     isPersistenceError,
+    registerEditorFlush,
+    flushEditors,
 
     // Data
     getData,
@@ -956,9 +1031,7 @@
   };
 
   // Best-effort flush if the page is closed while a debounced write is pending.
-  window.addEventListener('beforeunload', () => {
-    if (state.dirty) saveNow();
-  });
+  window.addEventListener('beforeunload', flush);
 
   // Other documents receive this after a successful localStorage change. The
   // compare-before-write guard above remains the fallback for delayed/missing

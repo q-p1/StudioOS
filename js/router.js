@@ -103,20 +103,31 @@
     const raw = String(hash || '').replace(/^#\/?/, '');
     if (raw === '') return null;
 
-    const parts = raw
+    const encodedParts = raw
       .split('/')
       .map((part) => part.trim())
       .filter((part) => part !== '');
-    if (!parts.length) return null;
+    if (!encodedParts.length) return null;
 
-    const routeId = decodeURIComponent(parts[0]).toLowerCase();
+    const parts = [];
+    for (let i = 0; i < encodedParts.length; i += 1) {
+      try {
+        parts.push(decodeURIComponent(encodedParts[i]));
+      } catch (error) {
+        // A malformed bookmark is just an invalid route. `dispatch()` already
+        // owns the safe Dashboard fallback, so decoding must never escape.
+        return null;
+      }
+    }
+
+    const routeId = parts[0].toLowerCase();
     if (!isValidRoute(routeId)) return null;
 
     const names = SEGMENTS[routeId] || [];
     const params = {};
     names.forEach((name, index) => {
       const value = parts[index + 1];
-      if (value != null) params[name] = decodeURIComponent(value);
+      if (value != null) params[name] = value;
     });
     return { routeId, params };
   }
@@ -153,6 +164,27 @@
    * resulting hashchange.
    */
   function dispatch() {
+    if (current && StudioOS.storage && StudioOS.storage.flushEditors) {
+      const editorResult = StudioOS.storage.flushEditors();
+      if (!editorResult.ok) {
+        const currentHash = buildHash(current.routeId, current.params);
+        if ((window.location.hash || '') !== currentHash) {
+          if (window.history && typeof window.history.replaceState === 'function') {
+            try {
+              const url =
+                `${window.location.pathname}${window.location.search}${currentHash}`;
+              window.history.replaceState(null, '', url);
+            } catch (error) {
+              window.location.hash = currentHash;
+            }
+          } else {
+            window.location.hash = currentHash;
+          }
+        }
+        return;
+      }
+    }
+
     const parsed = parseHash(window.location.hash);
     if (!parsed) {
       replace(DEFAULT_ROUTE);

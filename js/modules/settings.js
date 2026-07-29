@@ -69,6 +69,8 @@
   /** Live nodes that show computed figures, refreshed by render(). */
   const live = { storageText: null, storageBar: null, storageWarn: null, lastExport: null, counts: null };
   let saveTimer = null;
+  const pendingCommits = new Set();
+  let editorFlushRegistered = false;
 
   /* ======================================================================= */
   /* Saving                                                                  */
@@ -92,17 +94,47 @@
    * user must never lose a change — so `commit` also runs on blur.
    */
   function scheduleSave(commit) {
+    pendingCommits.add(commit);
     window.clearTimeout(saveTimer);
-    saveTimer = window.setTimeout(() => {
-      commit();
-      flashSaved();
-    }, SAVE_DEBOUNCE_MS);
+    saveTimer = window.setTimeout(flushPendingSaves, SAVE_DEBOUNCE_MS);
   }
 
   function saveNow(commit) {
+    pendingCommits.add(commit);
+    return flushPendingSaves();
+  }
+
+  function flushPendingSaves() {
     window.clearTimeout(saveTimer);
-    commit();
-    flashSaved();
+    saveTimer = null;
+    if (!pendingCommits.size) return false;
+
+    const commits = Array.from(pendingCommits);
+    pendingCommits.clear();
+    let firstError = null;
+    let committed = false;
+
+    commits.forEach((commit) => {
+      try {
+        commit();
+        committed = true;
+      } catch (error) {
+        // Keep only failed editors pending so Ctrl/Cmd-S can retry them after
+        // the storage problem is resolved.
+        pendingCommits.add(commit);
+        if (!firstError) firstError = error;
+      }
+    });
+
+    if (firstError) throw firstError;
+    if (committed) flashSaved();
+    return committed;
+  }
+
+  function discardPendingSaves() {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+    pendingCommits.clear();
   }
 
   /* ======================================================================= */
@@ -384,6 +416,7 @@
 
   /** After an import or reset, every section may be showing stale values. */
   function onDataReplaced() {
+    discardPendingSaves();
     build();
     if (StudioOS.modules.dashboard) StudioOS.modules.dashboard.render();
   }
@@ -570,6 +603,10 @@
   function mount(host) {
     if (!host) return;
     container = host;
+    if (!editorFlushRegistered) {
+      storage.registerEditorFlush(flushPendingSaves);
+      editorFlushRegistered = true;
+    }
     build();
     // The header toggle and the segmented control must never disagree.
     theme.subscribe(syncThemeControl);
