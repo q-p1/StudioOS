@@ -29,6 +29,7 @@
   'use strict';
 
   let started = false;
+  let conflictNotice = null;
 
   /**
    * Point every route at the UI layer, which shows the page and hands the params
@@ -89,6 +90,32 @@
   }
 
   /**
+   * A storage conflict is latched until reload, so its warning must be equally
+   * durable. The storage layer has already blocked the write before this runs.
+   */
+  function reportStorageConflict() {
+    if (conflictNotice) return;
+
+    conflictNotice = StudioOS.components.Toast.show({
+      variant: 'error',
+      title: 'Newer data exists in another tab',
+      message:
+        'This tab was blocked from saving so it cannot overwrite that data. If you entered ' +
+        'anything here, copy it or export a backup before reloading this tab to continue.',
+      duration: 0,
+      action: {
+        label: 'Reload newer data',
+        onClick: () => window.location.reload(),
+      },
+    });
+  }
+
+  function suppressHandledConflict(event) {
+    if (!StudioOS.storage.isConflictError(event.error || event.reason)) return;
+    event.preventDefault();
+  }
+
+  /**
    * Initialize and start the application. Idempotent — safe to call once the
    * DOM is ready; repeat calls are ignored.
    * @returns {void}
@@ -119,6 +146,16 @@
     // problem can never stop the app from starting.
     const storageStatus = StudioOS.storage.initialize();
     root.dataset.dataState = storageStatus.status;
+    StudioOS.storage.subscribe((_data, reason) => {
+      if (reason === 'conflict') reportStorageConflict();
+    });
+    if (storageStatus.conflict) reportStorageConflict();
+
+    // Feature handlers stop immediately by throwing one specific error when a
+    // stale mutation is attempted. The persistent warning above is the visible
+    // error, so prevent only that known exception from becoming console noise.
+    window.addEventListener('error', suppressHandledConflict);
+    window.addEventListener('unhandledrejection', suppressHandledConflict);
 
     // --- Step 4: the store is the authority on the theme --------------------
     StudioOS.theme.syncFromSettings();

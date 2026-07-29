@@ -68,8 +68,10 @@
     dirty: false,
     /** pending debounce timer id */
     timer: null,
-    /** last successfully written string — used to skip no-op writes */
+    /** exact last loaded/written string — no-op check and concurrency token */
     lastWritten: null,
+    /** latched when this tab's storage baseline no longer matches the browser */
+    conflict: null,
     /** last error surfaced by a storage operation, for diagnostics */
     lastError: null,
     /** notes about recovery/migration from initialize(), for the UI to surface */
@@ -156,6 +158,70 @@
     });
   }
 
+  function conflictError() {
+    const error = new Error(
+      'Newer StudioOS data exists in another tab. This tab was blocked from saving.'
+    );
+    error.name = 'StudioOSStorageConflictError';
+    error.code = 'STUDIOOS_STORAGE_CONFLICT';
+    return error;
+  }
+
+  function isConflictError(error) {
+    return Boolean(error && error.code === 'STUDIOOS_STORAGE_CONFLICT');
+  }
+
+  /**
+   * Latch a conflict until the page reloads. The external bytes are deliberately
+   * not parsed into this tab: replacing the live envelope could discard edits
+   * that have not reached the storage service yet.
+   */
+  function markConflict(externalRaw, localChangeAttempted) {
+    const firstConflict = !state.conflict;
+    const newlyDirty = Boolean(localChangeAttempted && !state.dirty);
+
+    if (firstConflict) {
+      state.conflict = {
+        detectedAt: nowIso(),
+        externalValuePresent: externalRaw != null,
+        hadUnsavedChanges: Boolean(state.dirty || localChangeAttempted),
+      };
+    } else if (localChangeAttempted) {
+      state.conflict.hadUnsavedChanges = true;
+    }
+
+    if (localChangeAttempted) state.dirty = true;
+    if (state.timer) {
+      clearTimeout(state.timer);
+      state.timer = null;
+    }
+    if (firstConflict || newlyDirty) notify('conflict');
+
+    return { ok: false, reason: 'conflict' };
+  }
+
+  /**
+   * Compare this tab's exact loaded/written bytes with the current stored bytes.
+   * This check is authoritative even when a browser delays a `storage` event.
+   */
+  function checkForConflict(localChangeAttempted) {
+    if (!state.data || !state.available) return null;
+    if (state.conflict) {
+      return markConflict(null, localChangeAttempted);
+    }
+
+    const currentRaw = readRaw(config.storageKey);
+    if (currentRaw !== state.lastWritten) {
+      return markConflict(currentRaw, localChangeAttempted);
+    }
+    return null;
+  }
+
+  function assertFreshForMutation() {
+    if (!state.data) initialize();
+    if (checkForConflict(true)) throw conflictError();
+  }
+
   /** Mark data changed: stamp updatedAt, schedule a write, notify listeners. */
   function markChanged(reason) {
     if (state.data && state.data.meta) state.data.meta.updatedAt = nowIso();
@@ -234,6 +300,9 @@
     }
 
     const raw = readRaw(config.storageKey);
+    // The exact loaded bytes are this tab's optimistic concurrency token.
+    // Repair/migration writes must compare against the original value too.
+    state.lastWritten = raw;
 
     // --- First run -------------------------------------------------------
     if (raw == null) {
@@ -292,8 +361,6 @@
     // the stored copy matches what the app is now using.
     if (recovered || migrated.applied.length || normalized.warnings.length) {
       saveNow();
-    } else {
-      state.lastWritten = raw;
     }
 
     notify('initialize');
@@ -317,6 +384,7 @@
       counts: state.data ? schema.countRecords(state.data) : null,
       messages: state.messages.slice(),
       migration: state.migration || null,
+      conflict: state.conflict ? Object.assign({}, state.conflict) : null,
       lastError: state.lastError ? String(state.lastError.message || state.lastError) : null,
       data: state.data,
     };
@@ -361,6 +429,9 @@
     }
 
     const serialized = JSON.stringify(state.data);
+    const conflict = checkForConflict(false);
+    if (conflict) return conflict;
+
     if (serialized === state.lastWritten) {
       state.dirty = false;
       return { ok: true, skipped: true };
@@ -404,6 +475,7 @@
    * @returns {Object} the envelope
    */
   function update(mutator) {
+    assertFreshForMutation();
     const data = getData();
     if (typeof mutator === 'function') mutator(data);
     markChanged('update');
@@ -417,11 +489,13 @@
    */
   function reset(options) {
     const opts = options || {};
+    const conflict = checkForConflict(false);
+    if (conflict) return { ok: false, reason: conflict.reason, data: state.data };
+
     state.data = buildSeed(opts.seed || 'demo');
     state.messages = [];
     state.migration = null;
     state.status = 'created';
-    state.lastWritten = null;
     const result = saveNow();
     notify('reset');
     return { ok: result.ok, reason: result.reason, data: state.data };
@@ -461,6 +535,7 @@
    * @returns {Object} the stored record
    */
   function put(collection, record) {
+    assertFreshForMutation();
     const field = idFieldFor(collection);
     if (!utils.isPlainObject(record)) {
       throw new Error(`put("${collection}") expects an object record.`);
@@ -482,6 +557,7 @@
 
   /** Delete a record. @returns {boolean} whether something was removed. */
   function remove(collection, id) {
+    assertFreshForMutation();
     const field = idFieldFor(collection);
     const records = list(collection);
     const index = records.map((r) => r[field]).indexOf(id);
@@ -496,6 +572,7 @@
   /* ----------------------------------------------------------------------- */
 
   function setCollection(collection, records) {
+    assertFreshForMutation();
     idFieldFor(collection);
     if (!Array.isArray(records)) {
       throw new Error(`set for "${collection}" expects an array.`);
@@ -519,6 +596,7 @@
 
   /** Shallow-merge partial settings. */
   function updateSettings(partial) {
+    assertFreshForMutation();
     const data = getData();
     data.settings = Object.assign({}, data.settings, partial || {});
     markChanged('settings');
@@ -527,6 +605,7 @@
 
   /** Shallow-merge partial studio profile. */
   function updateStudioProfile(partial) {
+    assertFreshForMutation();
     const data = getData();
     data.studioProfile = Object.assign({}, data.studioProfile, partial || {});
     markChanged('studioProfile');
@@ -545,7 +624,7 @@
    */
   function exportBackup(options) {
     const opts = options || {};
-    flush();
+    const flushed = flush();
     const result = backup.serialize(getData());
 
     let downloaded = false;
@@ -553,7 +632,7 @@
       downloaded = backup.triggerDownload(result.filename, result.json);
     }
     // Record the export so backup nudges can reference it (UX-Spec §7.4).
-    updateSettings({ lastExportAt: nowIso() });
+    if (flushed.reason !== 'conflict') updateSettings({ lastExportAt: nowIso() });
 
     return {
       ok: true,
@@ -608,6 +687,17 @@
       };
     }
 
+    const conflict = checkForConflict(false);
+    if (conflict) {
+      return {
+        ok: false,
+        errors: ['Newer StudioOS data exists in another tab. Reload before importing.'],
+        warnings: inspected.warnings,
+        conflicts,
+        applied: false,
+      };
+    }
+
     let next;
     let stats;
     if (mode === 'merge') {
@@ -628,8 +718,18 @@
     next.exportedAt = null;
 
     state.data = next;
-    state.lastWritten = null;
     const saved = saveNow();
+    if (!saved.ok && saved.reason === 'conflict') {
+      state.data = current;
+      return {
+        ok: false,
+        errors: ['Newer StudioOS data exists in another tab. Reload before importing.'],
+        warnings: inspected.warnings,
+        conflicts,
+        applied: false,
+        saved: false,
+      };
+    }
     notify('import');
 
     return {
@@ -655,6 +755,7 @@
     isAvailable,
     getStatus,
     subscribe,
+    isConflictError,
 
     // Data
     getData,
@@ -692,6 +793,16 @@
   // Best-effort flush if the page is closed while a debounced write is pending.
   window.addEventListener('beforeunload', () => {
     if (state.dirty) saveNow();
+  });
+
+  // Other documents receive this after a successful localStorage change. The
+  // compare-before-write guard above remains the fallback for delayed/missing
+  // delivery, including browser-specific file:// behaviour.
+  window.addEventListener('storage', (event) => {
+    if (!state.data || !state.available) return;
+    if (event.key !== config.storageKey && event.key !== null) return;
+    if (event.newValue === state.lastWritten) return;
+    markConflict(event.newValue, state.dirty);
   });
 
   // Keep the domain vocabulary reachable from the service for convenience.
