@@ -19,9 +19,9 @@
  *   - graceful failure: missing storage, private browsing, quota, corruption
  *
  * PERFORMANCE
- *   Reads come from the in-memory envelope (no parsing per read). Writes are
- *   debounced (config.autosaveDebounceMs) and skipped entirely when the
- *   serialized payload is byte-identical to what is already stored.
+ *   Reads come from the in-memory envelope (no parsing per read). Feature input
+ *   buffers debounce before calling storage; each storage mutation confirms its
+ *   write before returning. Byte-identical payloads are skipped entirely.
  *
  * FAILURE POLICY — never lose data silently
  *   - Storage unavailable → memory-only mode; every API still works, `save()`
@@ -76,6 +76,8 @@
     recoveryBlocked: false,
     /** verified timestamped recovery key, or null when no copy was created */
     recoveryKey: null,
+    /** last durable-write failure; cleared only after a confirmed write */
+    persistenceFailure: null,
     /** last error surfaced by a storage operation, for diagnostics */
     lastError: null,
     /** notes about recovery/migration from initialize(), for the UI to surface */
@@ -83,6 +85,13 @@
     /** change listeners (one tiny hook, not an event system) */
     listeners: [],
   };
+
+  /**
+   * Editor modules may hold the newest field value above the storage layer
+   * during their short typing debounce. Each registered callback synchronously
+   * hands that value to storage before an explicit flush or navigation.
+   */
+  const editorFlushers = [];
 
   /* ----------------------------------------------------------------------- */
   /* Raw localStorage access — the ONLY place window.localStorage is touched */
@@ -175,6 +184,86 @@
     return Boolean(error && error.code === 'STUDIOOS_STORAGE_CONFLICT');
   }
 
+  function persistenceError(reason) {
+    const error = new Error(
+      'StudioOS could not save the latest changes to browser storage.'
+    );
+    error.name = 'StudioOSPersistenceError';
+    error.code = 'STUDIOOS_PERSISTENCE_FAILURE';
+    error.reason = reason || 'write-failed';
+    return error;
+  }
+
+  function isPersistenceError(error) {
+    return Boolean(error && error.code === 'STUDIOOS_PERSISTENCE_FAILURE');
+  }
+
+  function recordPersistenceFailure(reason, error) {
+    const firstFailure = !state.persistenceFailure;
+    state.persistenceFailure = {
+      reason: reason || 'write-failed',
+      detectedAt: firstFailure ? nowIso() : state.persistenceFailure.detectedAt,
+    };
+    if (error) state.lastError = error;
+    state.dirty = true;
+    if (firstFailure) notify('save-failed');
+    return { ok: false, reason: state.persistenceFailure.reason, error };
+  }
+
+  function clearPersistenceFailure() {
+    if (!state.persistenceFailure) return;
+    state.persistenceFailure = null;
+    notify('save-recovered');
+  }
+
+  function registerEditorFlush(flusher) {
+    if (typeof flusher !== 'function') return utils.noop;
+    editorFlushers.push(flusher);
+    return function unregisterEditorFlush() {
+      const index = editorFlushers.indexOf(flusher);
+      if (index !== -1) editorFlushers.splice(index, 1);
+    };
+  }
+
+  /**
+   * Commit every pending editor buffer, then confirm the resulting envelope is
+   * durable. A failed callback remains owned by its editor for a later retry.
+   *
+   * @returns {{ok:boolean, flushed:number, reason?:string, error?:Error}}
+   */
+  function flushEditors() {
+    let flushed = 0;
+    let firstError = null;
+
+    editorFlushers.slice().forEach((flusher) => {
+      try {
+        if (flusher() !== false) flushed += 1;
+      } catch (error) {
+        if (!firstError) firstError = error;
+      }
+    });
+
+    if (firstError) {
+      return {
+        ok: false,
+        flushed,
+        reason: isConflictError(firstError)
+          ? 'conflict'
+          : isPersistenceError(firstError)
+            ? firstError.reason
+            : 'editor-flush-failed',
+        error: firstError,
+      };
+    }
+
+    if (flushed) {
+      const saved = save({ immediate: true });
+      if (!saved.ok) return Object.assign({ flushed }, saved);
+    }
+
+    return { ok: true, flushed };
+  }
+
   /**
    * Latch a conflict until the page reloads. The external bytes are deliberately
    * not parsed into this tab: replacing the live envelope could discard edits
@@ -226,12 +315,22 @@
     if (checkForConflict(true)) throw conflictError();
   }
 
-  /** Mark data changed: stamp updatedAt, schedule a write, notify listeners. */
+  /**
+   * Mark data changed and synchronously confirm its durable write. Callers show
+   * success only after this function returns, so a handled exception prevents
+   * false success UI while leaving the latest value available in memory.
+   */
   function markChanged(reason) {
     if (state.data && state.data.meta) state.data.meta.updatedAt = nowIso();
     state.dirty = true;
     scheduleSave();
     notify(reason || 'change');
+
+    const result = save({ immediate: true });
+    if (!result.ok) {
+      if (result.reason === 'conflict') throw conflictError();
+      throw persistenceError(result.reason);
+    }
   }
 
   function scheduleSave() {
@@ -406,7 +505,12 @@
 
   /** Diagnostics snapshot for the UI (storage warnings, recovery notices). */
   function getStatus() {
-    const serialized = state.data ? JSON.stringify(state.data) : '';
+    let serialized = '';
+    try {
+      serialized = state.data ? JSON.stringify(state.data) : '';
+    } catch (error) {
+      state.lastError = error;
+    }
     return {
       status: state.status,
       available: isAvailable(),
@@ -419,6 +523,9 @@
       conflict: state.conflict ? Object.assign({}, state.conflict) : null,
       recoveryBlocked: state.recoveryBlocked,
       recoveryKey: state.recoveryKey,
+      persistenceFailure: state.persistenceFailure
+        ? Object.assign({}, state.persistenceFailure)
+        : null,
       lastError: state.lastError ? String(state.lastError.message || state.lastError) : null,
       data: state.data,
     };
@@ -467,12 +574,19 @@
       return { ok: false, reason: 'unavailable' };
     }
 
-    const serialized = JSON.stringify(state.data);
+    let serialized;
+    try {
+      serialized = JSON.stringify(state.data);
+    } catch (error) {
+      return recordPersistenceFailure('serialize-failed', error);
+    }
+
     const conflict = checkForConflict(false);
     if (conflict) return conflict;
 
     if (serialized === state.lastWritten) {
       state.dirty = false;
+      clearPersistenceFailure();
       return { ok: true, skipped: true };
     }
 
@@ -480,11 +594,12 @@
     if (result.ok) {
       state.lastWritten = serialized;
       state.dirty = false;
+      clearPersistenceFailure();
       return { ok: true };
     }
 
     // Keep `dirty` set so a later save can retry; in-memory data is untouched.
-    return { ok: false, reason: result.reason };
+    return recordPersistenceFailure(result.reason, result.error);
   }
 
   /**
@@ -503,6 +618,8 @@
 
   /** Flush any pending debounced write (e.g. before export). */
   function flush() {
+    const editors = flushEditors();
+    if (!editors.ok) return editors;
     return save({ immediate: true });
   }
 
@@ -524,7 +641,9 @@
   /**
    * Discard everything and start over from a fresh workspace. Destructive — the
    * caller is responsible for confirming first (PRD FR-41).
-   * @param {Object} [options] { seed:'demo'|'empty', allowProtectedOverwrite:boolean }
+   * @param {Object} [options]
+   *   { seed:'demo'|'empty', allowProtectedOverwrite:boolean,
+   *     studioProfile?:Object, settings?:Object }
    */
   function reset(options) {
     const opts = options || {};
@@ -536,35 +655,56 @@
     const conflict = checkForConflict(false);
     if (conflict) return { ok: false, reason: conflict.reason, data: state.data };
 
+    const previous = {
+      data: state.data,
+      messages: state.messages,
+      migration: state.migration,
+      status: state.status,
+      dirty: state.dirty,
+      recoveryBlocked: state.recoveryBlocked,
+      recoveryKey: state.recoveryKey,
+    };
+
     state.data = buildSeed(opts.seed || 'demo');
+    if (opts.studioProfile) {
+      state.data.studioProfile = Object.assign({}, state.data.studioProfile, opts.studioProfile);
+    }
+    if (opts.settings) {
+      state.data.settings = Object.assign({}, state.data.settings, opts.settings);
+    }
     state.messages = [];
     state.migration = null;
     state.status = 'created';
+    state.dirty = true;
     const result = saveNow({ allowProtectedReset: protectedReset });
 
-    if (protectedReset && result.ok) {
-      state.recoveryBlocked = false;
-      state.recoveryKey = null;
-      notify('recovery-reset');
-      return { ok: true, data: state.data };
-    }
+    if (!result.ok) {
+      state.data = previous.data;
+      state.messages = previous.messages;
+      state.migration = previous.migration;
+      state.status = previous.status;
+      state.dirty = previous.dirty;
+      state.recoveryBlocked = previous.recoveryBlocked;
+      state.recoveryKey = previous.recoveryKey;
 
-    if (protectedReset) {
-      state.status = 'recovery-blocked';
-      state.messages.push(
-        `StudioOS could not replace the protected "${config.storageKey}" value. ` +
-          'It remains untouched, and saving is still disabled.'
-      );
-      notify('reset');
       return {
         ok: false,
-        reason: result.reason === 'conflict' ? 'conflict' : 'recovery-blocked',
+        reason:
+          protectedReset && result.reason !== 'conflict'
+            ? 'recovery-blocked'
+            : result.reason,
         data: state.data,
       };
     }
 
-    notify('reset');
-    return { ok: result.ok, reason: result.reason, data: state.data };
+    if (protectedReset) {
+      state.recoveryBlocked = false;
+      state.recoveryKey = null;
+      notify('recovery-reset');
+    } else {
+      notify('reset');
+    }
+    return { ok: true, data: state.data };
   }
 
   /* ----------------------------------------------------------------------- */
@@ -662,18 +802,20 @@
 
   /** Shallow-merge partial settings. */
   function updateSettings(partial) {
-    assertFreshForMutation();
     const data = getData();
     data.settings = Object.assign({}, data.settings, partial || {});
+    // Preserve the attempted value in memory/export even if a newer tab is
+    // detected. The freshness guard still blocks the durable stale write.
+    assertFreshForMutation();
     markChanged('settings');
     return data.settings;
   }
 
   /** Shallow-merge partial studio profile. */
   function updateStudioProfile(partial) {
-    assertFreshForMutation();
     const data = getData();
     data.studioProfile = Object.assign({}, data.studioProfile, partial || {});
+    assertFreshForMutation();
     markChanged('studioProfile');
     return data.studioProfile;
   }
@@ -698,8 +840,14 @@
       downloaded = backup.triggerDownload(result.filename, result.json);
     }
     // Record the export so backup nudges can reference it (UX-Spec §7.4).
-    if (flushed.reason !== 'conflict' && flushed.reason !== 'recovery-blocked') {
-      updateSettings({ lastExportAt: nowIso() });
+    if (flushed.ok) {
+      try {
+        updateSettings({ lastExportAt: nowIso() });
+      } catch (error) {
+        // The backup itself is already complete. A failed metadata write must
+        // not trap the customer's export or turn a real download into failure.
+        if (!isConflictError(error) && !isPersistenceError(error)) throw error;
+      }
     }
 
     return {
@@ -785,13 +933,34 @@
     next.version = schema.CURRENT_VERSION;
     next.exportedAt = null;
 
-    state.data = next;
-    const saved = saveNow();
-    if (!saved.ok && saved.reason === 'conflict') {
-      state.data = current;
+    // Merge combines retained and incoming records, so validate that complete
+    // result—not only the uploaded file—before it can become live or durable.
+    const completeValidation = schema.validateEnvelope(next);
+    if (!completeValidation.valid) {
       return {
         ok: false,
-        errors: ['Newer StudioOS data exists in another tab. Reload before importing.'],
+        errors: completeValidation.errors,
+        warnings: inspected.warnings.concat(completeValidation.warnings),
+        conflicts,
+        applied: false,
+        saved: false,
+      };
+    }
+
+    const previousDirty = state.dirty;
+    state.data = next;
+    state.dirty = true;
+    const saved = saveNow();
+    if (!saved.ok) {
+      state.data = current;
+      state.dirty = previousDirty;
+      return {
+        ok: false,
+        errors: [
+          saved.reason === 'conflict'
+            ? 'Newer StudioOS data exists in another tab. Reload before importing.'
+            : 'The imported data was not saved. Your previous workspace remains active.',
+        ],
         warnings: inspected.warnings,
         conflicts,
         applied: false,
@@ -824,6 +993,9 @@
     getStatus,
     subscribe,
     isConflictError,
+    isPersistenceError,
+    registerEditorFlush,
+    flushEditors,
 
     // Data
     getData,
@@ -859,9 +1031,7 @@
   };
 
   // Best-effort flush if the page is closed while a debounced write is pending.
-  window.addEventListener('beforeunload', () => {
-    if (state.dirty) saveNow();
-  });
+  window.addEventListener('beforeunload', flush);
 
   // Other documents receive this after a successful localStorage change. The
   // compare-before-write guard above remains the fallback for delayed/missing

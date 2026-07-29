@@ -15,10 +15,36 @@ It is **not** a CRM, **not** a SaaS, and **not** connected to any AI service.
 
 ## Project overview
 
-StudioOS is a commercial product (sold as a one-time purchase) delivered as a
-self-contained folder. Everything the app needs ships inside that folder; there
-are no external dependencies, no accounts, and no network calls at runtime. All
-data lives on the user's device and never leaves it.
+StudioOS is intended as a commercial product, delivered as a self-contained
+folder. Everything the app needs ships inside that folder; there are no external
+dependencies, no accounts, and no network calls at runtime.
+
+**Licence status.** The final licence terms are **not settled**. `LICENSE` is an
+explicit placeholder carrying interim terms pending the End-User License
+Agreement, which is still an open item (PRD OQ-13). This build therefore does
+**not** ship with a final commercial licence, and nothing in the repository or in
+the app's Settings → About should be read as one. None of that wording has been
+legally reviewed; it describes how the app behaves, and is not legal advice. The
+licence shipped with the released version is the one that will apply.
+
+### Privacy and data handling
+
+These statements describe what the code actually does, and are mirrored in
+Settings → About:
+
+- **Workspace data is stored locally, in the user's browser**, for the path the
+  app is opened from — projects, prompts, resources, the studio profile and
+  preferences.
+- **StudioOS does not transmit workspace data to StudioOS servers.** There are no
+  StudioOS servers involved in running the app: it makes no network requests of
+  any kind, and there is no account, sync, analytics, or telemetry.
+- **Exported backups remain under the user's control.** An export is an ordinary
+  JSON file written to the user's device; StudioOS never uploads one, and where a
+  copy goes afterwards is entirely the user's choice.
+
+Because the only copy lives in browser storage, it does not survive clearing site
+data, a different browser, or a new machine — which is why the app repeatedly
+points users at Export (first-run onboarding, Settings, and the Dashboard).
 
 The five top-level modules are **Dashboard · Projects · Workflow · Resources ·
 Settings**. (The Prompt Library is merged into Workflow so prompt templates are
@@ -43,7 +69,8 @@ step, no install, no server, and no configuration. The folder is the product.
 StudioOS/
 ├── index.html              # The app: root container + ordered script/style tags
 ├── README.md               # This file
-├── LICENSE                 # Proprietary license (placeholder — see OQ-13)
+├── LICENSE                 # Placeholder interim terms — NOT the final licence
+│                           #   (the EULA is an open item, PRD OQ-13)
 ├── .gitignore
 │
 ├── assets/
@@ -90,8 +117,9 @@ StudioOS/
 │       ├── resources.js            # the shared reference library
 │       ├── resourceShared.js       #   resource card, editor and actions
 │       ├── settings.js             # profile, appearance, preferences, data, about
-│       ├── settingsData.js         #   export / import / reset flows
-│       └── commandPalette.js       # Cmd/Ctrl-K
+│       ├── settingsData.js         #   export / import / reset / sample removal
+│       ├── commandPalette.js       # Cmd/Ctrl-K
+│       └── onboarding.js           # the one-time first-run panel (not a page)
 │
 ├── data/
 │   └── seed-data.js        # demo workspace (embedded as JS, never fetched)
@@ -136,7 +164,7 @@ mechanical.
 | Migrations | `migrations.js` | One-step-at-a-time schema upgrades so future releases never break saved data. |
 | Backup | `backup.js` | Export/import engine: serialize, parse, validate, migrate, detect conflicts, merge. |
 | Storage | `storage.js` | **The** storage service for application data. Everything else goes through it — no feature reads or writes `localStorage`. |
-| Seed data | `data/seed-data.js` | The demo workspace applied on first run (embedded as JS so it works from `file://`). |
+| Seed data | `data/seed-data.js` | The demo workspace applied on first run (embedded as JS so it works from `file://`). Every seeded project carries `isSample: true`. |
 | Icons | `icons.js` | Inline SVG icon set (no external sprite — blocked under `file://`). |
 | Theme | `theme.js` | Light / dark / follow-system: applies, persists, and watches the OS preference. Runs before the first paint. |
 | Router | `router.js` | Hash routing (`#/projects/<id>/<tab>`). The single decider of which screen is showing. |
@@ -169,6 +197,12 @@ and imported.
 - **Portable.** Export/import of a pretty-printed JSON backup is the supported
   way to move data between machines (browser storage does not travel with the
   folder).
+- **Honest about what is sample content.** Seeded projects carry `isSample: true`
+  and are badged **Sample** wherever they are named. The Dashboard summarises the
+  user's own projects once any exist, and says so when its figures come only from
+  samples, so example data is never mistaken for real bookings. The flag survives
+  export and import, and removing sample projects uses the same reversible soft
+  delete as any other project — nothing is erased.
 
 ### CSS layering
 

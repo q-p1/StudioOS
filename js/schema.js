@@ -99,6 +99,13 @@
     return Number.isFinite(n) ? n : fallback;
   }
 
+  /** Keep a finite numeric value, or null for empty/malformed input. */
+  function numberOrNull(value) {
+    if (value == null || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  }
+
   /** Keep an ISO/date-like string, or null. Never throws on junk. */
   function dateOrNull(value) {
     if (value == null || value === '') return null;
@@ -155,7 +162,7 @@
 
       // Commercials & logistics (tracking only — no invoicing, PRD NG8)
       location: str(i.location),
-      amount: i.amount == null || i.amount === '' ? null : Number(i.amount),
+      amount: numberOrNull(i.amount),
       currency: str(i.currency, 'USD'),
       deliverables: str(i.deliverables),
 
@@ -358,10 +365,48 @@
 
     const data = createEnvelope(input);
 
+    // Recovered local data is normalized after its exact raw value has been
+    // preserved. Restore the fixed workflow shape here so recovery can never
+    // persist a missing, duplicate, unknown, or reordered stage set.
+    const stagesWereCanonical =
+      data.stages.length === STAGE_KEYS.length &&
+      data.stages.every(
+        (stage, index) =>
+          stage.key === STAGE_KEYS[index] &&
+          stage.order === constants.WORKFLOW_STAGES[index].order
+      );
+    if (!stagesWereCanonical) {
+      warnings.push(
+        `Workflow stages were restored to the fixed order: ${STAGE_KEYS.join(', ')}.`
+      );
+    }
+
+    const stagesByKey = Object.create(null);
+    data.stages.forEach((stage) => {
+      if (
+        STAGE_KEYS.indexOf(stage.key) !== -1 &&
+        !Object.prototype.hasOwnProperty.call(stagesByKey, stage.key)
+      ) {
+        stagesByKey[stage.key] = stage;
+      }
+    });
+    data.stages = constants.WORKFLOW_STAGES.map((canonical) => {
+      const existing = stagesByKey[canonical.key];
+      if (existing) {
+        existing.order = canonical.order;
+        return existing;
+      }
+      return createStage({
+        key: canonical.key,
+        name: canonical.name,
+        order: canonical.order,
+        description: '',
+        defaultTasks: [],
+      });
+    });
+
     // Referential integrity: a project's stage and its tasks' stages must exist.
-    const knownStages = data.stages.length
-      ? data.stages.map((s) => s.key)
-      : STAGE_KEYS;
+    const knownStages = data.stages.map((s) => s.key);
     const firstStage = knownStages[0];
 
     data.projects.forEach((project) => {
@@ -414,7 +459,8 @@
    * list, or a record missing a required field.
    *
    * WARNINGS are recoverable and repaired by `normalizeEnvelope` (unknown enum
-   * values, missing optional fields, broken stage references, duplicate ids).
+   * values, missing optional fields, duplicate ids). Fixed workflow shape and
+   * project/task stage references are fatal for imports.
    *
    * @param {*} raw
    * @returns {{ valid: boolean, errors: string[], warnings: string[], version: number|null }}
@@ -486,6 +532,108 @@
         });
       });
     });
+
+    // --- Fixed workflow integrity ---------------------------------------
+    // Stage keys are persisted identifiers. Imports may customize stage names,
+    // descriptions, and task templates, but may never change the eight keys or
+    // their order.
+    if (Array.isArray(raw.stages)) {
+      const stageKeys = raw.stages.map((stage) =>
+        utils.isPlainObject(stage) ? stage.key : null
+      );
+      const counts = Object.create(null);
+
+      stageKeys.forEach((key) => {
+        if (typeof key === 'string' && key) {
+          counts[key] = (counts[key] || 0) + 1;
+        }
+      });
+
+      if (raw.stages.length !== STAGE_KEYS.length) {
+        errors.push(
+          `"stages" must contain exactly ${STAGE_KEYS.length} fixed workflow stages.`
+        );
+      }
+
+      const missing = STAGE_KEYS.filter((key) => !counts[key]);
+      if (missing.length) {
+        errors.push(`Missing fixed stage ${missing.length === 1 ? 'key' : 'keys'}: ${missing.join(', ')}.`);
+      }
+
+      const duplicates = Object.keys(counts).filter((key) => counts[key] > 1);
+      if (duplicates.length) {
+        errors.push(
+          `Duplicate fixed stage ${duplicates.length === 1 ? 'key' : 'keys'}: ` +
+            `${duplicates.join(', ')}.`
+        );
+      }
+
+      const unknown = stageKeys.filter(
+        (key, index) =>
+          key != null &&
+          STAGE_KEYS.indexOf(key) === -1 &&
+          stageKeys.indexOf(key) === index
+      );
+      if (unknown.length) {
+        errors.push(
+          `Unknown fixed stage ${unknown.length === 1 ? 'key' : 'keys'}: ` +
+            `${unknown.map(String).join(', ')}.`
+        );
+      }
+
+      const canonicalOrder =
+        stageKeys.length === STAGE_KEYS.length &&
+        stageKeys.every((key, index) => key === STAGE_KEYS[index]);
+      if (!canonicalOrder) {
+        errors.push(`Fixed stages must appear in this order: ${STAGE_KEYS.join(', ')}.`);
+      }
+
+      raw.stages.forEach((stage, index) => {
+        if (!utils.isPlainObject(stage)) return;
+        const canonical = constants.WORKFLOW_STAGES[index];
+        if (canonical && stage.key === canonical.key && stage.order !== canonical.order) {
+          errors.push(
+            `Stage "${stage.key}" must use fixed order ${canonical.order}, ` +
+              `but found "${stage.order}".`
+          );
+        }
+      });
+    } else {
+      errors.push(
+        `"stages" must contain exactly ${STAGE_KEYS.length} fixed workflow stages.`
+      );
+    }
+
+    // Project workflow references are fatal on import. Repairing them silently
+    // would misrepresent a customer's current stage or task ownership.
+    if (Array.isArray(raw.projects)) {
+      raw.projects.forEach((project, projectIndex) => {
+        if (!utils.isPlainObject(project)) return;
+        if (STAGE_KEYS.indexOf(project.currentStage) === -1) {
+          errors.push(
+            `projects[${projectIndex}].currentStage must reference a fixed workflow stage.`
+          );
+        }
+        if (project.tasks != null && !Array.isArray(project.tasks)) {
+          errors.push(`projects[${projectIndex}].tasks must be a list.`);
+          return;
+        }
+        (project.tasks || []).forEach((task, taskIndex) => {
+          if (!utils.isPlainObject(task)) {
+            errors.push(
+              `projects[${projectIndex}].tasks[${taskIndex}] must be an object.`
+            );
+            return;
+          }
+          if (STAGE_KEYS.indexOf(task.stage) === -1) {
+            errors.push(
+              `projects[${projectIndex}].tasks[${taskIndex}].stage must reference ` +
+                'a fixed workflow stage.'
+            );
+          }
+        });
+      });
+    }
 
     return {
       valid: errors.length === 0,

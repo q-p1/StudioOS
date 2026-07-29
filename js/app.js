@@ -22,6 +22,9 @@
  *                                                 the first time.
  *   7. Attach global keyboard shortcuts.
  *   8. Surface any storage problem.               Never silently.
+ *   9. Offer the first-run introduction.          Over an already-painted
+ *                                                 screen; a no-op once it has
+ *                                                 been dismissed.
  *
  * @see docs/UX-Spec.md §5.0 (Application Shell), §6.1 (First launch flow)
  */
@@ -31,6 +34,7 @@
   let started = false;
   let conflictNotice = null;
   let recoveryNotice = null;
+  let persistenceNotice = null;
 
   /**
    * Point every route at the UI layer, which shows the page and hands the params
@@ -86,6 +90,11 @@
       return;
     }
 
+    if (status.persistenceFailure) {
+      reportPersistenceFailure(status);
+      return;
+    }
+
     if (status.status === 'recovered') {
       C.Toast.show({
         variant: 'warning',
@@ -128,8 +137,39 @@
     });
   }
 
-  function suppressHandledConflict(event) {
-    if (!StudioOS.storage.isConflictError(event.error || event.reason)) return;
+  function reportPersistenceFailure(status) {
+    if (
+      persistenceNotice ||
+      status.recoveryBlocked ||
+      !status.available
+    ) {
+      return;
+    }
+
+    persistenceNotice = StudioOS.components.Toast.show({
+      variant: 'error',
+      title: 'Not saved',
+      message:
+        'StudioOS could not write the latest operation to browser storage. The durable ' +
+        'workspace was not updated, and unsaved changes in this tab may disappear after ' +
+        'refresh or closing the browser. Free browser storage, then press Ctrl/Cmd-S to ' +
+        'retry unsaved edits or repeat the failed import or reset.',
+      duration: 0,
+      action: {
+        label: 'Open Settings',
+        onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
+      },
+    });
+  }
+
+  function suppressHandledStorageError(event) {
+    const error = event.error || event.reason;
+    if (
+      !StudioOS.storage.isConflictError(error) &&
+      !StudioOS.storage.isPersistenceError(error)
+    ) {
+      return;
+    }
     event.preventDefault();
   }
 
@@ -166,6 +206,13 @@
     root.dataset.dataState = storageStatus.status;
     StudioOS.storage.subscribe((_data, reason) => {
       if (reason === 'conflict') reportStorageConflict();
+      if (reason === 'save-failed') {
+        reportPersistenceFailure(StudioOS.storage.getStatus());
+      }
+      if (reason === 'save-recovered' && persistenceNotice) {
+        persistenceNotice.dismiss();
+        persistenceNotice = null;
+      }
       if (reason === 'recovery-reset' && recoveryNotice) {
         recoveryNotice.dismiss();
         recoveryNotice = null;
@@ -173,11 +220,11 @@
     });
     if (storageStatus.conflict) reportStorageConflict();
 
-    // Feature handlers stop immediately by throwing one specific error when a
-    // stale mutation is attempted. The persistent warning above is the visible
-    // error, so prevent only that known exception from becoming console noise.
-    window.addEventListener('error', suppressHandledConflict);
-    window.addEventListener('unhandledrejection', suppressHandledConflict);
+    // Feature handlers stop immediately with a known storage error when a stale
+    // or failed mutation must not continue into success UI. The persistent
+    // warnings above are the visible errors, so suppress only those exceptions.
+    window.addEventListener('error', suppressHandledStorageError);
+    window.addEventListener('unhandledrejection', suppressHandledStorageError);
 
     // --- Step 4: the store is the authority on the theme --------------------
     StudioOS.theme.syncFromSettings();
@@ -194,6 +241,12 @@
 
     // --- Step 8: be honest about storage problems --------------------------
     reportStorageStatus(storageStatus);
+
+    // --- Step 9: introduce the app to a first-time user --------------------
+    // Last, so the panel opens over a screen that has already rendered, and so
+    // nothing about the boot above depends on it. It is a no-op for anyone who
+    // has dismissed it before.
+    StudioOS.modules.onboarding.maybeShow();
   }
 
   StudioOS.app = { init };

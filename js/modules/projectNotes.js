@@ -86,13 +86,28 @@
     }
 
     const saveSoon = utils.debounce(saveNow, SAVE_DELAY);
+    let unregisterEditorFlush = utils.noop;
+
+    unregisterEditorFlush = storage.registerEditorFlush(() => {
+      if (field.input.isConnected === false) {
+        saveSoon.cancel();
+        unregisterEditorFlush();
+        return false;
+      }
+      if (!saveSoon.pending()) return false;
+      saveSoon.flush();
+      return true;
+    });
 
     field.input.addEventListener('input', () => {
       syncCounter();
       saveSoon();
     });
     // Leaving the field commits immediately, so nothing is lost on navigation.
-    field.input.addEventListener('blur', saveNow);
+    field.input.addEventListener('blur', () => {
+      if (saveSoon.pending()) saveSoon.flush();
+      else saveNow();
+    });
 
     syncCounter();
 

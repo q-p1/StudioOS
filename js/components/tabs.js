@@ -13,6 +13,7 @@
  *   options: {
  *     tabs: [{ id, label, icon?, panel: Node|Function, cache? }],
  *     activeId?,          // defaults to the first tab
+ *     beforeChange?(id),  // return false to keep the current tab
  *     onChange?(id),
  *     className?
  *   }
@@ -93,12 +94,19 @@
       event.preventDefault();
       const nextId = tabs[nextIndex].id;
       setActive(nextId);
-      tabButtons[nextId].focus();
+      tabButtons[activeId].focus();
     }
 
     /** Build (once) and reveal the requested tab's panel. */
     function setActive(id) {
       if (!tabButtons[id]) return root;
+      if (
+        id !== activeId &&
+        typeof o.beforeChange === 'function' &&
+        o.beforeChange(id) === false
+      ) {
+        return root;
+      }
       activeId = id;
 
       tabs.forEach((tab) => {

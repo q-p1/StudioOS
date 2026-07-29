@@ -17,6 +17,7 @@
  *
  * Public API: StudioOS.projectShared
  *   Display helpers : stageFor · typeLabel · stageBadge · statusBadge · progressOf
+ *                     isSample · sampleBadge
  *   Rendering       : buildCard (list, workspace-adjacent views, Dashboard)
  *   Tokens          : tokensFor
  *   Data helper     : tasksFromTemplates
@@ -63,6 +64,33 @@
     const badge = C.Badge.create({ label: stage.name, variant: 'neutral', dot: true });
     badge.classList.add('stage-badge');
     badge.setAttribute('data-stage-order', String(stage.order));
+    return badge;
+  }
+
+  /**
+   * True only for the demo content StudioOS ships with. The check is strict on
+   * purpose: `isSample` is a boolean in the schema, so anything else — missing,
+   * null, a stray truthy value from a hand-edited file — is treated as the
+   * customer's own work. A real project must never be labelled Sample.
+   * @param {Object} project
+   * @returns {boolean}
+   */
+  function isSample(project) {
+    return !!project && project.isSample === true;
+  }
+
+  /**
+   * The "Sample" marker, or null for a real project. Shown wherever a project
+   * is named — the list, the Dashboard and the workspace header — so bundled
+   * example content can never be mistaken for a real booking.
+   * @param {Object} project
+   * @returns {HTMLElement|null}
+   */
+  function sampleBadge(project) {
+    if (!isSample(project)) return null;
+    const badge = C.Badge.create({ label: 'Sample', variant: 'info', icon: 'info' });
+    badge.classList.add('sample-badge');
+    badge.setAttribute('title', 'Example project included with StudioOS — not one of your own');
     return badge;
   }
 
@@ -134,13 +162,23 @@
 
     const values = {
       clientName: project.clientName,
+      clientEmail: project.clientEmail,
+      clientPhone: project.clientPhone,
       projectTitle: project.title,
       projectName: project.title,
       sessionDate: shootDate,
       shootDate: shootDate,
       deliveryDate: deliveryDate,
+      deliveryDeadline: deliveryDate,
       projectType: typeLabel(project),
+      typeLabel: project.typeLabel,
       location: project.location,
+      amount: project.amount == null ? '' : String(project.amount),
+      projectAmount: project.amount == null ? '' : String(project.amount),
+      currency: project.currency,
+      deliverables: project.deliverables,
+      notes: project.notes,
+      projectNotes: project.notes,
       studioName: profile.studioName,
       ownerName: profile.ownerName,
       stageName: stage.name,
@@ -148,12 +186,18 @@
 
     // snake_case aliases for the same values.
     values.client_name = values.clientName;
+    values.client_email = values.clientEmail;
+    values.client_phone = values.clientPhone;
     values.project_title = values.projectTitle;
     values.project_name = values.projectName;
     values.session_date = values.sessionDate;
     values.shoot_date = values.shootDate;
     values.delivery_date = values.deliveryDate;
+    values.delivery_deadline = values.deliveryDeadline;
     values.project_type = values.projectType;
+    values.type_label = values.typeLabel;
+    values.project_amount = values.projectAmount;
+    values.project_notes = values.projectNotes;
     values.studio_name = values.studioName;
     values.owner_name = values.ownerName;
     values.stage_name = values.stageName;
@@ -265,10 +309,11 @@
       }),
     ]);
 
+    // Sample comes first: what a card IS matters before where it has reached.
     const badges = dom.el(
       'div',
       { class: 'project-card__badges' },
-      [stageBadge(project, stages), statusBadge(project)].filter(Boolean)
+      [sampleBadge(project), stageBadge(project, stages), statusBadge(project)].filter(Boolean)
     );
 
     const progressBlock = dom.el('div', { class: 'project-card__progress' }, [
@@ -331,7 +376,15 @@
         dataset: { projectId: project.id },
         // The whole card opens the project; the quick actions above opt out by
         // stopping propagation.
-        attrs: { role: 'button', tabindex: '0', 'aria-label': `Open ${project.title}` },
+        attrs: {
+          role: 'button',
+          tabindex: '0',
+          // An explicit name replaces the card's content for a screen reader, so
+          // "sample" has to be said here or the badge would be silent.
+          'aria-label': isSample(project)
+            ? `Open ${project.title}, sample project`
+            : `Open ${project.title}`,
+        },
         on: {
           click: (event) => {
             if (event.target.closest('.project-card__actions')) return;
@@ -393,6 +446,7 @@
   function openForm(project, callbacks) {
     const cb = callbacks || {};
     const isEdit = !!project;
+    const settings = storage.getSettings();
 
     const nameField = C.Input.create({
       label: 'Project name',
@@ -405,17 +459,74 @@
       value: isEdit ? project.clientName : '',
       placeholder: 'Ava Bennett',
     });
+    const emailField = C.Input.create({
+      label: 'Client email',
+      type: 'email',
+      value: isEdit ? project.clientEmail : '',
+      placeholder: 'ava@example.com',
+    });
+    const phoneField = C.Input.create({
+      label: 'Client phone',
+      type: 'tel',
+      value: isEdit ? project.clientPhone : '',
+      placeholder: '+1 555 010 2040',
+    });
     const typeField = C.Input.create({
       label: 'Shoot type',
       type: 'select',
-      value: isEdit ? project.type : storage.getSettings().defaultProjectType,
+      value: isEdit ? project.type : settings.defaultProjectType,
       options: PROJECT_TYPES.map((type) => ({ value: type.key, label: type.name })),
     });
-    const dateField = C.Input.create({
-      label: 'Shoot date',
+    const typeLabelField = C.Input.create({
+      label: 'Custom type label',
+      value: isEdit ? project.typeLabel : '',
+      placeholder: 'Editorial, newborn, interiors…',
+      helperText: 'Used in place of “Other” throughout StudioOS.',
+    });
+    const sessionDateField = C.Input.create({
+      label: 'Session date',
       type: 'date',
       value: isEdit && project.sessionDate ? project.sessionDate : '',
       helperText: 'Optional.',
+    });
+    const deliveryField = C.Input.create({
+      label: 'Delivery deadline',
+      type: 'date',
+      value: isEdit && project.deliveryDeadline ? project.deliveryDeadline : '',
+      helperText: 'Feeds the Dashboard attention area.',
+    });
+    const locationField = C.Input.create({
+      label: 'Location',
+      value: isEdit ? project.location : '',
+      placeholder: 'Napa, CA',
+    });
+    const amountField = C.Input.create({
+      label: 'Amount',
+      type: 'number',
+      value: isEdit && project.amount != null ? String(project.amount) : '',
+      placeholder: '4200',
+      helperText: 'Tracking only; no invoicing or calculations.',
+    });
+    amountField.input.setAttribute('step', '0.01');
+
+    const currencyField = C.Input.create({
+      label: 'Currency',
+      value:
+        (isEdit && project.currency) ||
+        settings.currency ||
+        'USD',
+      placeholder: 'USD',
+      helperText: 'Three-letter currency code.',
+    });
+    currencyField.input.setAttribute('maxlength', '3');
+    currencyField.input.setAttribute('autocapitalize', 'characters');
+
+    const deliverablesField = C.Input.create({
+      label: 'Deliverables',
+      type: 'textarea',
+      rows: 3,
+      value: isEdit ? project.deliverables : '',
+      placeholder: '500 edited images, online gallery, 1 album…',
     });
     const notesField = C.Input.create({
       label: 'Notes',
@@ -436,23 +547,85 @@
       onClick: () => modal.close(),
     });
 
-    /** The name is the only required field (PRD FR-11). */
-    function validate() {
-      submitButton.setDisabled(!nameField.getValue().trim());
+    function syncTypeLabel() {
+      const isOther = typeField.getValue() === 'other';
+      typeLabelField.hidden = !isOther;
+      typeLabelField.input.disabled = !isOther;
+    }
+
+    /**
+     * Title is the only required business field. Typed optional values are
+     * checked before they can reach the schema so NaN or malformed currency
+     * values never enter a customer workspace.
+     */
+    function validate(showErrors) {
+      const title = nameField.getValue().trim();
+      const email = emailField.getValue().trim();
+      const amount = amountField.getValue().trim();
+      const currency = currencyField.getValue().trim();
+      const emailInvalid =
+        !!email &&
+        typeof emailField.input.checkValidity === 'function' &&
+        !emailField.input.checkValidity();
+      const amountNumber = amount === '' ? null : Number(amount);
+      const amountInvalid =
+        (amount !== '' && !Number.isFinite(amountNumber)) ||
+        !!(amountField.input.validity && amountField.input.validity.badInput);
+      const currencyInvalid = !/^[A-Za-z]{3}$/.test(currency);
+
+      if (showErrors || title) nameField.setError(title ? null : 'Give the project a name.');
+      if (showErrors || email) {
+        emailField.setError(emailInvalid ? 'Enter a valid email address.' : null);
+      }
+      if (showErrors || amount) {
+        amountField.setError(amountInvalid ? 'Enter a valid amount.' : null);
+      }
+      if (showErrors || currency) {
+        currencyField.setError(
+          currencyInvalid ? 'Use a three-letter currency code, such as USD.' : null
+        );
+      }
+
+      const valid = !!title && !emailInvalid && !amountInvalid && !currencyInvalid;
+      submitButton.setDisabled(!valid);
+      return valid;
     }
 
     function submit() {
-      const name = nameField.getValue().trim();
-      if (!name) {
-        nameField.setError('Give the project a name.');
-        nameField.focus();
+      if (!validate(true)) {
+        if (!nameField.getValue().trim()) {
+          nameField.focus();
+        } else if (
+          emailField.getValue().trim() &&
+          !emailField.input.checkValidity()
+        ) {
+          emailField.focus();
+        } else if (
+          amountField.getValue().trim() &&
+          !Number.isFinite(Number(amountField.getValue()))
+        ) {
+          amountField.focus();
+        } else {
+          currencyField.focus();
+        }
         return;
       }
+
+      const amount = amountField.getValue().trim();
       const values = {
-        title: name,
+        title: nameField.getValue().trim(),
         clientName: clientField.getValue().trim(),
+        clientEmail: emailField.getValue().trim(),
+        clientPhone: phoneField.getValue().trim(),
         type: typeField.getValue(),
-        sessionDate: dateField.getValue() || null,
+        typeLabel:
+          typeField.getValue() === 'other' ? typeLabelField.getValue().trim() : '',
+        sessionDate: sessionDateField.getValue() || null,
+        deliveryDeadline: deliveryField.getValue() || null,
+        location: locationField.getValue().trim(),
+        amount: amount === '' ? null : Number(amount),
+        currency: currencyField.getValue().trim().toUpperCase(),
+        deliverables: deliverablesField.getValue(),
         notes: notesField.getValue(),
       };
       modal.close();
@@ -460,9 +633,23 @@
       if (saved && typeof cb.onSaved === 'function') cb.onSaved(saved, !isEdit);
     }
 
+    [
+      nameField,
+      emailField,
+      amountField,
+      currencyField,
+    ].forEach((field) => {
+      field.input.addEventListener('input', () => validate(false));
+    });
+    typeField.input.addEventListener('change', () => {
+      syncTypeLabel();
+      validate(false);
+    });
+
     nameField.input.addEventListener('input', () => {
-      if (nameField.getValue().trim()) nameField.setError(null);
-      validate();
+      if (!nameField.getValue().trim()) {
+        nameField.setError(null);
+      }
     });
 
     const form = dom.el(
@@ -486,20 +673,30 @@
       },
       [
         nameField,
-        clientField,
-        dom.el('div', { class: 'project-form__row' }, [typeField, dateField]),
+        dom.el('div', { class: 'project-form__row' }, [clientField, typeField]),
+        typeLabelField,
+        dom.el('div', { class: 'project-form__row' }, [emailField, phoneField]),
+        dom.el('div', { class: 'project-form__row' }, [
+          sessionDateField,
+          deliveryField,
+        ]),
+        locationField,
+        dom.el('div', { class: 'project-form__row' }, [amountField, currencyField]),
+        deliverablesField,
         notesField,
       ]
     );
 
     const modal = C.Modal.create({
       title: isEdit ? 'Edit project' : 'New project',
+      size: 'lg',
       body: form,
       footer: [cancelButton, submitButton],
     });
 
+    syncTypeLabel();
     modal.open();
-    validate();
+    validate(false);
     nameField.focus();
   }
 
@@ -508,8 +705,16 @@
     const project = schema.createProject({
       title: values.title,
       clientName: values.clientName,
+      clientEmail: values.clientEmail,
+      clientPhone: values.clientPhone,
       type: values.type,
+      typeLabel: values.typeLabel,
       sessionDate: values.sessionDate,
+      deliveryDeadline: values.deliveryDeadline,
+      location: values.location,
+      amount: values.amount,
+      currency: values.currency,
+      deliverables: values.deliverables,
       notes: values.notes,
       currentStage: stages.length ? stages[0].key : undefined,
       status: PROJECT_STATUS.ACTIVE,
@@ -525,8 +730,16 @@
     if (!record) return null;
     record.title = values.title;
     record.clientName = values.clientName;
+    record.clientEmail = values.clientEmail;
+    record.clientPhone = values.clientPhone;
     record.type = values.type;
+    record.typeLabel = values.typeLabel;
     record.sessionDate = values.sessionDate;
+    record.deliveryDeadline = values.deliveryDeadline;
+    record.location = values.location;
+    record.amount = values.amount;
+    record.currency = values.currency;
+    record.deliverables = values.deliverables;
     record.notes = values.notes;
     storage.put('projects', record);
     C.Toast.show({ variant: 'success', title: 'Changes saved', message: record.title });
@@ -677,6 +890,8 @@
     typeLabel,
     progressOf,
     buildCard,
+    isSample,
+    sampleBadge,
     stageBadge,
     statusBadge,
     tokensFor,
