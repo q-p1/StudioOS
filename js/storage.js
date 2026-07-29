@@ -62,7 +62,7 @@
     data: null,
     /** whether localStorage is usable in this browser/context */
     available: false,
-    /** result of the last initialize(): created|loaded|migrated|recovered|unavailable */
+    /** result of initialize(): created|loaded|migrated|recovered|recovery-blocked|unavailable */
     status: 'uninitialized',
     /** unsaved changes pending a write */
     dirty: false,
@@ -72,6 +72,10 @@
     lastWritten: null,
     /** latched when this tab's storage baseline no longer matches the browser */
     conflict: null,
+    /** true while corrupt primary data is protected because no verified copy exists */
+    recoveryBlocked: false,
+    /** verified timestamped recovery key, or null when no copy was created */
+    recoveryKey: null,
     /** last error surfaced by a storage operation, for diagnostics */
     lastError: null,
     /** notes about recovery/migration from initialize(), for the UI to surface */
@@ -249,22 +253,43 @@
     return schema.normalizeEnvelope(seedData.create()).data;
   }
 
-  /** Preserve an unparseable/invalid raw value so it is never lost. */
+  /** Preserve and verify an unparseable/invalid raw value so it is never lost. */
   function preserveCorrupt(raw) {
     const key = `${config.storageKey}:corrupt:${Date.now()}`;
     const result = writeRaw(key, raw);
-    if (result.ok) {
+    if (result.ok && readRaw(key) === raw) {
+      state.recoveryKey = key;
       state.messages.push(
         `The saved data could not be read. A copy of it was kept at "${key}" ` +
           'so nothing is lost.'
       );
-      return key;
+      return { ok: true, key };
     }
+
+    // A write that cannot be verified is not a recovery copy. Remove that
+    // untrusted value best-effort and never claim that it protects the primary.
+    if (result.ok) removeRaw(key);
+    state.recoveryKey = null;
     state.messages.push(
-      'The saved data could not be read, and a backup copy could not be written ' +
-        '(storage may be full). The original value has been left untouched.'
+      `The saved data could not be read, and StudioOS could not create and verify a ` +
+        `recovery copy (storage may be full). The original "${config.storageKey}" value ` +
+        'remains untouched. Saving is disabled to protect it.'
     );
-    return null;
+    return { ok: false, key: null, reason: result.reason || 'verification-failed' };
+  }
+
+  /**
+   * Use a safe workspace in memory without ever writing over the protected raw
+   * primary value. Only an explicitly confirmed reset may leave this state.
+   */
+  function startProtectedRecovery(seedMode) {
+    state.data = buildSeed(seedMode);
+    state.status = 'recovery-blocked';
+    state.recoveryBlocked = true;
+    state.dirty = false;
+    state.migration = null;
+    notify('initialize');
+    return getStatus();
   }
 
   /* ----------------------------------------------------------------------- */
@@ -316,7 +341,9 @@
     // --- Existing install ------------------------------------------------
     const parsed = backup.parse(raw);
     if (!parsed.ok) {
-      preserveCorrupt(raw);
+      const preservation = preserveCorrupt(raw);
+      if (!preservation.ok) return startProtectedRecovery(seedMode);
+
       state.data = buildSeed(seedMode);
       state.status = 'recovered';
       saveNow();
@@ -327,18 +354,23 @@
     const validation = schema.validateEnvelope(parsed.data);
     let candidate = parsed.data;
     let recovered = false;
+    let preservation = null;
 
     if (!validation.valid) {
       // Best-effort recovery: keep a copy of the original, then repair in place
       // rather than discarding the user's data.
-      preserveCorrupt(raw);
+      preservation = preserveCorrupt(raw);
+      if (!preservation.ok) return startProtectedRecovery(seedMode);
+
       recovered = true;
       validation.errors.forEach((message) => state.messages.push(message));
     }
 
     const migrated = migrations.run(candidate);
     if (!migrated.ok) {
-      preserveCorrupt(raw);
+      preservation = preservation || preserveCorrupt(raw);
+      if (!preservation.ok) return startProtectedRecovery(seedMode);
+
       state.data = buildSeed(seedMode);
       state.status = 'recovered';
       state.messages.push(migrated.error);
@@ -369,7 +401,7 @@
 
   /** @returns {boolean} whether persistent storage is usable. */
   function isAvailable() {
-    return state.available;
+    return state.available && !state.recoveryBlocked;
   }
 
   /** Diagnostics snapshot for the UI (storage warnings, recovery notices). */
@@ -377,7 +409,7 @@
     const serialized = state.data ? JSON.stringify(state.data) : '';
     return {
       status: state.status,
-      available: state.available,
+      available: isAvailable(),
       dirty: state.dirty,
       schemaVersion: state.data ? state.data.version : null,
       bytes: serialized.length,
@@ -385,6 +417,8 @@
       messages: state.messages.slice(),
       migration: state.migration || null,
       conflict: state.conflict ? Object.assign({}, state.conflict) : null,
+      recoveryBlocked: state.recoveryBlocked,
+      recoveryKey: state.recoveryKey,
       lastError: state.lastError ? String(state.lastError.message || state.lastError) : null,
       data: state.data,
     };
@@ -421,8 +455,13 @@
   }
 
   /** Write now, bypassing the debounce. @returns {{ok:boolean, reason?:string}} */
-  function saveNow() {
+  function saveNow(options) {
+    const opts = options || {};
     if (!state.data) return { ok: false, reason: 'not-initialized' };
+    if (state.recoveryBlocked && opts.allowProtectedReset !== true) {
+      state.dirty = true;
+      return { ok: false, reason: 'recovery-blocked' };
+    }
     if (!state.available) {
       state.dirty = true;
       return { ok: false, reason: 'unavailable' };
@@ -485,10 +524,15 @@
   /**
    * Discard everything and start over from a fresh workspace. Destructive — the
    * caller is responsible for confirming first (PRD FR-41).
-   * @param {Object} [options] { seed:'demo'|'empty' }
+   * @param {Object} [options] { seed:'demo'|'empty', allowProtectedOverwrite:boolean }
    */
   function reset(options) {
     const opts = options || {};
+    const protectedReset = state.recoveryBlocked && opts.allowProtectedOverwrite === true;
+    if (state.recoveryBlocked && !protectedReset) {
+      return { ok: false, reason: 'recovery-blocked', data: state.data };
+    }
+
     const conflict = checkForConflict(false);
     if (conflict) return { ok: false, reason: conflict.reason, data: state.data };
 
@@ -496,7 +540,29 @@
     state.messages = [];
     state.migration = null;
     state.status = 'created';
-    const result = saveNow();
+    const result = saveNow({ allowProtectedReset: protectedReset });
+
+    if (protectedReset && result.ok) {
+      state.recoveryBlocked = false;
+      state.recoveryKey = null;
+      notify('recovery-reset');
+      return { ok: true, data: state.data };
+    }
+
+    if (protectedReset) {
+      state.status = 'recovery-blocked';
+      state.messages.push(
+        `StudioOS could not replace the protected "${config.storageKey}" value. ` +
+          'It remains untouched, and saving is still disabled.'
+      );
+      notify('reset');
+      return {
+        ok: false,
+        reason: result.reason === 'conflict' ? 'conflict' : 'recovery-blocked',
+        data: state.data,
+      };
+    }
+
     notify('reset');
     return { ok: result.ok, reason: result.reason, data: state.data };
   }
@@ -632,7 +698,9 @@
       downloaded = backup.triggerDownload(result.filename, result.json);
     }
     // Record the export so backup nudges can reference it (UX-Spec §7.4).
-    if (flushed.reason !== 'conflict') updateSettings({ lastExportAt: nowIso() });
+    if (flushed.reason !== 'conflict' && flushed.reason !== 'recovery-blocked') {
+      updateSettings({ lastExportAt: nowIso() });
+    }
 
     return {
       ok: true,

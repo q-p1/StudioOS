@@ -30,6 +30,7 @@
 
   let started = false;
   let conflictNotice = null;
+  let recoveryNotice = null;
 
   /**
    * Point every route at the UI layer, which shows the page and hands the params
@@ -51,6 +52,23 @@
    */
   function reportStorageStatus(status) {
     const C = StudioOS.components;
+
+    if (status.status === 'recovery-blocked') {
+      recoveryNotice = C.Toast.show({
+        variant: 'error',
+        title: 'Original workspace data is protected',
+        message:
+          'StudioOS could not create and verify a recovery copy, so the original stored ' +
+          'value was left untouched. This tab is using temporary seed data, and saving is ' +
+          'disabled to protect the original. Open recovery options only if you choose to reset it.',
+        duration: 0,
+        action: {
+          label: 'Open recovery options',
+          onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
+        },
+      });
+      return;
+    }
 
     if (!status.available) {
       C.Toast.show({
@@ -148,6 +166,10 @@
     root.dataset.dataState = storageStatus.status;
     StudioOS.storage.subscribe((_data, reason) => {
       if (reason === 'conflict') reportStorageConflict();
+      if (reason === 'recovery-reset' && recoveryNotice) {
+        recoveryNotice.dismiss();
+        recoveryNotice = null;
+      }
     });
     if (storageStatus.conflict) reportStorageConflict();
 
