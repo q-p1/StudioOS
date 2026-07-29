@@ -22,6 +22,9 @@
  *                                                 the first time.
  *   7. Attach global keyboard shortcuts.
  *   8. Surface any storage problem.               Never silently.
+ *   9. Offer the first-run introduction.          Over an already-painted
+ *                                                 screen; a no-op once it has
+ *                                                 been dismissed.
  *
  * @see docs/UX-Spec.md §5.0 (Application Shell), §6.1 (First launch flow)
  */
@@ -238,6 +241,12 @@
 
     // --- Step 8: be honest about storage problems --------------------------
     reportStorageStatus(storageStatus);
+
+    // --- Step 9: introduce the app to a first-time user --------------------
+    // Last, so the panel opens over a screen that has already rendered, and so
+    // nothing about the boot above depends on it. It is a no-op for anyone who
+    // has dismissed it before.
+    StudioOS.modules.onboarding.maybeShow();
   }
 
   StudioOS.app = { init };

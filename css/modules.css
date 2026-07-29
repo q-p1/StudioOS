@@ -2259,6 +2259,220 @@
 }
 
 /* ==========================================================================
+   9B. FIRST-RUN ONBOARDING + SAMPLE CONTENT
+   ========================================================================== */
+
+/* --- Onboarding panel ---------------------------------------------------- */
+/* Rendered inside a Modal (.modal--lg), so the panel chrome, the scrim and the
+   focus behaviour all come from the component; only the body is styled here. */
+.onboarding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.onboarding__lead {
+  font-size: var(--font-size-body);
+  color: var(--color-text-primary);
+}
+.onboarding__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.onboarding__block-title {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.onboarding__block-note,
+.onboarding__fact-text {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+/* The eight-stage track: a real ordered list, wrapping on narrow panels. */
+.onboarding__stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.onboarding__stage {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-full);
+}
+.onboarding__stage-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-accent-text);
+  background: var(--color-accent-solid);
+  border-radius: var(--radius-full);
+}
+.onboarding__stage-name {
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-primary);
+}
+
+.onboarding__facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.onboarding__fact {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.onboarding__fact-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 2px;
+  color: var(--color-accent);
+}
+.onboarding__fact-body {
+  display: block;
+  min-width: 0;
+}
+.onboarding__fact-title {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+
+.onboarding__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--font-size-small);
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+  border-radius: var(--radius-md);
+}
+
+/* --- Sample marker ------------------------------------------------------- */
+/* Deliberately the accent/info colour: informative, never an error or a
+   warning — sample content is not a problem, just not the user's own work. */
+.sample-badge {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Grouped badges keep the Active projects row at its four fixed columns. */
+.active-project-row__badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* --- Dashboard sample notice -------------------------------------------- */
+.dash__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+/* Sample-only: the figures below are all examples, so this carries weight. */
+.dash__notice--sample {
+  background: var(--color-info-bg);
+  border-color: transparent;
+}
+.dash__notice-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--color-info);
+}
+.dash__notice-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dash__notice-title {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.dash__notice-text {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.dash__notice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+/* --- Sample notice in a project workspace ------------------------------- */
+.workspace__notice--sample {
+  gap: var(--space-3);
+  color: var(--color-info);
+  background: var(--color-info-bg);
+}
+.workspace__notice--sample > span:nth-child(2) {
+  flex: 1 1 auto;
+}
+
+/* --- Settings: sample content row --------------------------------------- */
+.settings-sample {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-md);
+}
+.settings-sample[hidden] {
+  display: none;
+}
+.settings-sample__note {
+  margin: 0;
+}
+
+/* --- Settings: About blocks --------------------------------------------- */
+.settings-about__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.settings-about__title {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.settings-about__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-left: var(--space-5);
+  margin: 0;
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+
+/* ==========================================================================
    10. RESPONSIVE (tablet) — Phase 9 screens
    ========================================================================== */
 
@@ -2297,8 +2511,10 @@
   .active-project-row {
     grid-template-columns: minmax(0, 1fr) auto;
   }
-  .active-project-row .stage-badge {
+  /* The badges share one cell, so the group — not the badge — is what aligns. */
+  .active-project-row__badges {
     justify-self: end;
+    justify-content: flex-end;
   }
   .active-project-row__date {
     grid-column: 1 / -1;
@@ -2306,5 +2522,15 @@
   }
   .active-project-row__arrow {
     display: none;
+  }
+  /* Stack the notice so its actions are not squeezed against the text. */
+  .dash__notice {
+    flex-wrap: wrap;
+  }
+  .dash__notice-actions {
+    flex-basis: 100%;
+  }
+  .workspace__notice--sample {
+    flex-wrap: wrap;
   }
 }

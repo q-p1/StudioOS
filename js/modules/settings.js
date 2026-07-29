@@ -6,8 +6,8 @@
  *   Studio profile   — who the studio is (fills {{tokens}} in prompts)
  *   Appearance       — light / dark / follow system
  *   Preferences      — the defaults new work starts from
- *   Data management  — export, import, reset, and how much room is used
- *   About            — version, licence, and the offline promise
+ *   Data management  — export, import, reset, sample content, room used
+ *   About            — version, privacy, licence status, and the offline promise
  *
  * WHAT PERSISTS AND HOW
  *   Profile and preference fields autosave on a short debounce and again on
@@ -67,7 +67,15 @@
   let sectionsHost = null;
   const railButtons = {};
   /** Live nodes that show computed figures, refreshed by render(). */
-  const live = { storageText: null, storageBar: null, storageWarn: null, lastExport: null, counts: null };
+  const live = {
+    storageText: null,
+    storageBar: null,
+    storageWarn: null,
+    lastExport: null,
+    counts: null,
+    sampleRow: null,
+    sampleNote: null,
+  };
   let saveTimer = null;
   const pendingCommits = new Set();
   let editorFlushRegistered = false;
@@ -379,6 +387,19 @@
       onClick: () => flows.openReset({ onDone: onDataReplaced }),
     });
 
+    // Sample content is offered for removal only while some is present, so the
+    // row is a live element that refreshLive() shows, hides and re-counts.
+    live.sampleNote = dom.el('p', { class: 'settings-hint settings-sample__note' });
+    live.sampleRow = dom.el('div', { class: 'settings-sample', hidden: true }, [
+      live.sampleNote,
+      C.Button.create({
+        label: 'Remove sample projects…',
+        variant: 'secondary',
+        icon: 'trash',
+        onClick: () => flows.removeSampleProjects({ onDone: onDataReplaced }),
+      }),
+    ]);
+
     live.storageBar = dom.el('span', { class: 'meter__fill', attrs: { 'aria-hidden': 'true' } });
     live.storageText = dom.el('span', { class: 'meter__text' });
     live.storageWarn = dom.el('p', { class: 'settings-warning', attrs: { role: 'status' }, hidden: true });
@@ -408,6 +429,7 @@
         live.storageWarn,
         live.counts,
         live.lastExport,
+        live.sampleRow,
       ].filter(Boolean),
       'Your data lives in this browser, on this device. Export regularly — a backup is the ' +
         'only copy that survives clearing your browser or moving to a new machine.'
@@ -419,18 +441,46 @@
     discardPendingSaves();
     build();
     if (StudioOS.modules.dashboard) StudioOS.modules.dashboard.render();
+    // The replacement brought its own settings with it. A factory reset returns
+    // `onboardingDismissed` to false, and an imported workspace may carry false
+    // too — in either case the intro is owed again, and offering it here means
+    // the rule is the same as it is at boot rather than waiting for a reload.
+    StudioOS.modules.onboarding.maybeShow();
   }
 
   /* ======================================================================= */
   /* About                                                                   */
   /* ======================================================================= */
 
+  /**
+   * WHAT THIS SECTION MAY AND MAY NOT SAY
+   *   It describes what this copy of StudioOS actually does, and nothing more.
+   *   The privacy statements below are true of the implementation: the app makes
+   *   no network requests, there is no StudioOS server to receive anything, and
+   *   an exported backup is a plain file the user owns.
+   *
+   *   The licence is NOT settled. The LICENSE file in the folder is an explicit
+   *   placeholder pending the final agreement, so this section says exactly that
+   *   rather than describing terms that do not exist yet. None of this wording is
+   *   a legal document, and it does not claim to have been reviewed as one.
+   */
+  const PRIVACY_POINTS = [
+    'Your workspace is stored locally, in this browser, on this device — projects, ' +
+      'prompts, resources, your studio profile and your preferences.',
+    'StudioOS does not transmit your workspace data to StudioOS servers. The app makes no ' +
+      'network requests at all: there is no account, no sync, no analytics, and no server ' +
+      'involved in running it.',
+    'Backups you export are ordinary JSON files saved to your device, and they stay under ' +
+      'your control. StudioOS never uploads one — where a backup goes afterwards is entirely ' +
+      'your choice.',
+  ];
+
   function buildAboutSection() {
     const rows = [
       ['Version', `${config.appName} ${config.version}`],
-      ['Licence', 'Personal licence — one studio, unlimited projects'],
+      ['Licence', 'Final terms pending release preparation'],
       ['Data format', `Backup schema v${StudioOS.schema.CURRENT_VERSION}`],
-      ['Connectivity', '100% offline. No account, no server, no tracking.'],
+      ['Connectivity', 'Runs fully offline. No account, no server, no tracking.'],
     ];
 
     return buildSection(
@@ -446,6 +496,37 @@
             ])
           )
         ),
+
+        dom.el('div', { class: 'settings-about__block' }, [
+          dom.el('h3', { class: 'settings-about__title', text: 'Your data and your privacy' }),
+          dom.el(
+            'ul',
+            { class: 'settings-about__list' },
+            PRIVACY_POINTS.map((point) => dom.el('li', { text: point }))
+          ),
+          dom.el('p', {
+            class: 'settings-hint',
+            text:
+              'Because the only copy lives in this browser, it goes when the browser storage ' +
+              'for this folder goes — clearing site data, a different browser or a new machine ' +
+              'all start you over. Exporting a backup is what protects against that.',
+          }),
+        ]),
+
+        dom.el('div', { class: 'settings-about__block' }, [
+          dom.el('h3', { class: 'settings-about__title', text: 'Licence' }),
+          dom.el('p', {
+            class: 'settings-hint',
+            text:
+              'The final licence terms for StudioOS are still being prepared for release. The ' +
+              'LICENSE file included in this folder is a placeholder with interim terms, not a ' +
+              'finished agreement, and this copy does not ship with a final commercial licence. ' +
+              'This wording has not been reviewed by a lawyer and is not legal advice — it ' +
+              'describes how the app behaves. The licence that ships with the released version ' +
+              'will be the one that applies.',
+          }),
+        ]),
+
         dom.el('p', {
           class: 'settings-hint',
           text:
@@ -459,7 +540,7 @@
           onClick: () => StudioOS.keyboard.openHelp(),
         }),
       ],
-      'What this copy of StudioOS is.'
+      'What this copy of StudioOS is, what it does with your data, and where the licence stands.'
     );
   }
 
@@ -554,6 +635,18 @@
       live.counts.textContent =
         `${counts.projects} projects · ${counts.tasks} tasks · ` +
         `${counts.prompts} prompts · ${counts.resources} resources`;
+    }
+
+    if (live.sampleRow) {
+      const samples = flows.sampleProjects().length;
+      live.sampleRow.hidden = samples === 0;
+      if (live.sampleNote) {
+        live.sampleNote.textContent = samples
+          ? `${samples} of these ${samples === 1 ? 'is a sample project' : 'are sample projects'} ` +
+            'included with StudioOS. They are labelled Sample everywhere and are left out of ' +
+            'your Dashboard figures once you have projects of your own.'
+          : '';
+      }
     }
 
     if (live.lastExport) {

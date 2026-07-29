@@ -151,13 +151,21 @@
       .sort((a, b) => (utils.parseDate(b.updatedAt) || 0) - (utils.parseDate(a.updatedAt) || 0))
       .map((project) => {
         const stage = shared.stageFor(project.currentStage, stages);
+        // Search results name projects with nothing else around them, so sample
+        // content is marked here too — and made findable by the word "sample".
+        const sample = shared.isSample(project);
+        const hint = [project.clientName, stage.name, sample ? 'Sample' : null]
+          .filter(Boolean)
+          .join(' · ');
         return {
           id: `project-${project.id}`,
           group: 'Projects',
           title: project.title,
-          hint: project.clientName ? `${project.clientName} · ${stage.name}` : stage.name,
+          hint,
           icon: 'projects',
-          haystack: `${project.title} ${project.clientName || ''} ${stage.name} ${shared.typeLabel(project)}`,
+          haystack:
+            `${project.title} ${project.clientName || ''} ${stage.name} ` +
+            `${shared.typeLabel(project)}${sample ? ' sample' : ''}`,
           run: () => StudioOS.router.navigate('projects', { projectId: project.id }),
         };
       });
