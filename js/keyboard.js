@@ -171,7 +171,12 @@
   /** Cmd/Ctrl-S — the app autosaves, so this is a reassurance, not a mechanism. */
   function forceSave() {
     const result = StudioOS.storage.flush();
-    if (!result.ok && result.reason === 'conflict') return;
+    if (
+      !result.ok &&
+      (result.reason === 'conflict' || result.reason === 'recovery-blocked')
+    ) {
+      return;
+    }
     C.Toast.show({
       variant: 'success',
       title: 'Saved',
