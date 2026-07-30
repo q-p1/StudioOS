@@ -18,9 +18,11 @@
  *   activation refreshes whatever reads live data.
  *
  * Public API (exports): StudioOS.ui
- *   - mount(root)             — build the shell (once, at boot)
- *   - render(routeId, params) — show a page and hand it to its module
- *   - currentPage()           — the visible page id
+ *   - mount(root)                     — build the shell (once, at boot)
+ *   - render(routeId, params)         — show a page and hand it to its module
+ *   - currentPage()                   — the visible page id
+ *   - setPageActions(pageId, nodes)   — fill a page header's action slot
+ *   - clearPageActions(pageId)        — empty and collapse that slot
  *
  * Toasts, modals and dialogs are components (StudioOS.components.Toast/Modal),
  * used directly by the modules that need them; the UI layer does not proxy them.
@@ -84,6 +86,8 @@
   let currentPageId = null;
   /** page ids whose feature module has already been mounted. */
   const mountedModules = Object.create(null);
+  /** page id → its `.page__actions` element, cached on mount. */
+  let actionSlots = Object.create(null);
 
   /* ----------------------------------------------------------------------- */
   /* Markup builders (pure functions returning HTML strings)                 */
@@ -104,12 +108,20 @@
       '<div class="app-shell__sidebar sidebar">' +
       '<div class="brand">' +
       `<span class="brand__logo">${icons.get('aperture', { size: 24 })}</span>` +
-      `<span class="brand__name">${config.appName}</span>` +
+      // The wordmark is an inert span inside the existing name element: it gives
+      // the visible "StudioOS" its own display treatment without touching the
+      // brand's text content, so the accessible name is unchanged.
+      `<span class="brand__name"><span class="brand__wordmark">${config.appName}</span></span>` +
       '</div>' +
       '<nav class="nav" aria-label="Primary">' +
       `<ul class="nav__list" role="list">${navItemsMarkup}</ul>` +
       '</nav>' +
-      `<div class="sidebar__footer">${config.appName} v${config.version}</div>` +
+      '<div class="sidebar__footer">' +
+      `<span class="sidebar__version">${config.appName} v${config.version}</span>` +
+      // States what the app is, not what it promises: the workspace is on this
+      // machine and needs no connection. No privacy, licence or cloud claim.
+      '<span class="sidebar__note">Local workspace · offline</span>' +
+      '</div>' +
       '</div>'
     );
   }
@@ -127,7 +139,7 @@
       '</nav>' +
       '<div class="header__right">' +
       // Search opens the command palette, which is the app's one search surface.
-      '<button class="search" type="button" data-open-palette ' +
+      '<button class="search search--trigger" type="button" data-open-palette ' +
       'aria-label="Search projects, pages and actions">' +
       `<span class="search__icon">${icons.get('search', { size: 16 })}</span>` +
       '<span class="search__placeholder">Search</span>' +
@@ -143,14 +155,24 @@
     );
   }
 
-  /** The reusable page container: clean heading + body (UX-Spec §5). */
+  /**
+   * The reusable page container: clean heading + body (UX-Spec §5).
+   *
+   * The header is now two slots side by side — the heading block on the left and
+   * an empty `.page__actions` on the right. The action slot ships hidden and
+   * stays with the page container for the life of the session, so a module can
+   * fill it without the shell rebuilding anything (see `setPageActions`).
+   */
   function buildPage(p) {
     return (
       `<section class="page" data-page="${p.id}" role="region" ` +
       `aria-labelledby="page-${p.id}-title" hidden>` +
       '<div class="page__header">' +
+      '<div class="page__heading">' +
       `<h1 class="page__title" id="page-${p.id}-title">${p.title}</h1>` +
       `<p class="page__subtitle">${p.subtitle}</p>` +
+      '</div>' +
+      `<div class="page__actions" data-page-actions="${p.id}" hidden></div>` +
       '</div>' +
       '<div class="page__body"></div>' +
       '</section>'
@@ -241,6 +263,67 @@
   }
 
   /* ----------------------------------------------------------------------- */
+  /* Page actions — shell infrastructure only                                */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * The action slot for a page, or null if the id names no page. Every lookup
+   * goes through here so an unknown id is a quiet no-op rather than a throw:
+   * the shell must never be the reason a screen fails to render.
+   *
+   * @param {string} pageId
+   * @returns {HTMLElement|null}
+   */
+  function actionSlot(pageId) {
+    if (typeof pageId !== 'string' || !pageId) return null;
+    if (!PAGES.some((p) => p.id === pageId)) return null;
+    return actionSlots[pageId] || null;
+  }
+
+  /** Empty a slot and collapse it. The slot element itself always survives. */
+  function emptySlot(slot) {
+    while (slot.firstChild) slot.removeChild(slot.firstChild);
+    slot.hidden = true;
+  }
+
+  /**
+   * Put controls in a page's header action slot, replacing whatever was there.
+   *
+   * Nodes only — a string is ignored rather than parsed, so this can never
+   * become an HTML injection seam. The slot stays hidden (and so consumes no
+   * layout) until it actually holds something.
+   *
+   * @param {string} pageId — an existing `PAGES` id
+   * @param {Node|Node[]|null} nodes
+   * @returns {HTMLElement|null} the slot, or null for an unknown page id
+   */
+  function setPageActions(pageId, nodes) {
+    const slot = actionSlot(pageId);
+    if (!slot) return null;
+
+    const list = (nodes == null ? [] : Array.isArray(nodes) ? nodes : [nodes]).filter(
+      (node) => node instanceof window.Node
+    );
+
+    emptySlot(slot);
+    list.forEach((node) => slot.appendChild(node));
+    slot.hidden = list.length === 0;
+    return slot;
+  }
+
+  /**
+   * Remove a page's actions and collapse the slot again.
+   * @param {string} pageId
+   * @returns {HTMLElement|null} the slot, or null for an unknown page id
+   */
+  function clearPageActions(pageId) {
+    const slot = actionSlot(pageId);
+    if (!slot) return null;
+    emptySlot(slot);
+    return slot;
+  }
+
+  /* ----------------------------------------------------------------------- */
   /* Header controls                                                         */
   /* ----------------------------------------------------------------------- */
 
@@ -315,8 +398,13 @@
     pageEls = utils.qsa('[data-page]', root);
     breadcrumbCurrentEl = utils.qs('[data-breadcrumb-current]', root);
 
+    actionSlots = Object.create(null);
+    utils.qsa('[data-page-actions]', root).forEach((slot) => {
+      actionSlots[slot.dataset.pageActions] = slot;
+    });
+
     wireShell(root);
   }
 
-  StudioOS.ui = { PAGES, mount, render, currentPage };
+  StudioOS.ui = { PAGES, mount, render, currentPage, setPageActions, clearPageActions };
 })((window.StudioOS = window.StudioOS || {}));

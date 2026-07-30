@@ -61,9 +61,17 @@
   color: var(--color-accent);
 }
 .brand__name {
-  font-size: var(--font-size-h3);
+  min-width: 0;
+}
+/* The wordmark carries the display treatment. --font-display is an alias for
+   the system sans stack (Option B): the "display" quality comes from size,
+   weight and tracking, never from a second family — no font file, no
+   @font-face, no network request. */
+.brand__wordmark {
+  font-family: var(--font-display);
+  font-size: var(--font-size-h2);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-snug);
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text-primary);
 }
 .nav {
@@ -75,6 +83,7 @@
   gap: var(--space-2);
 }
 .nav__item {
+  position: relative; /* anchors the active rail */
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -95,11 +104,28 @@
   background: var(--color-bg-sunken);
   color: var(--color-text-primary);
 }
+/* Orientation, not emphasis. A filled accent block shouts the thing the user
+   already knows; a lifted surface with an accent rail just says "you are here".
+   Three signals carry it, so none of them is load-bearing alone: the item sits
+   on --color-surface against the sidebar's --color-bg-subtle, it gains
+   --shadow-1, and its label goes primary at weight 600. That means it survives
+   greyscale, and it survives the icon rail where the label is gone. */
 .nav__item.is-active,
 .nav__item.is-active:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-1);
+}
+.nav__item.is-active::before {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: 0;
+  width: var(--rail-width);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 .nav__icon {
   display: inline-flex;
@@ -108,10 +134,21 @@
 .nav__label {
   white-space: nowrap;
 }
+/* A hairline separates the footer from the navigation so the version and the
+   workspace line read as chrome rather than as two more nav entries. */
 .sidebar__footer {
-  padding: var(--space-3) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--color-border);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
+}
+.sidebar__version,
+.sidebar__note {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption); /* 12px floor — never smaller */
 }
 
 @media (max-width: 1023px) {
@@ -143,12 +180,20 @@
 }
 
 /* --- Header --------------------------------------------------------------- */
+/* The header spans the full width so its bottom rule reaches both edges, but
+   its CONTENTS sit on the same axis as the centered content column below. The
+   max() reproduces that column's left edge — the centering margin plus the page
+   gutter — and falls back to a plain gutter once the column stops being
+   centered. That is what aligns the breadcrumb with the page title. */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 0 var(--space-6);
+  padding-inline: max(
+    var(--gutter-page),
+    calc((100% - var(--content-max-width)) / 2 + var(--gutter-page))
+  );
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
 }
@@ -174,17 +219,42 @@
 }
 
 /* --- Page container ------------------------------------------------------- */
+/* No entry animation. Pages are hidden and shown, never rebuilt, so animating
+   one on becoming visible replays a "something changed" cue every time the user
+   returns to a screen they already know — Dashboard → Projects → Dashboard
+   should feel like turning back to a page, not like loading one. Motion is
+   reserved for things that genuinely changed: modals, toasts, menus, tabs,
+   progress and stage transitions all keep theirs. */
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  animation: page-enter var(--motion-base) var(--ease-standard);
 }
+/* Heading left, actions right, on one baseline row. */
 .page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.page__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+/* The action slot is shell infrastructure: it ships empty and hidden, and no
+   module fills it in this step. `[hidden]` needs the explicit rule because the
+   display below would otherwise beat the attribute's default. */
+.page__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+.page__actions[hidden] {
+  display: none;
 }
 .page__title {
   font-size: var(--font-size-display);
@@ -201,14 +271,17 @@
   display: flex;
   flex-direction: column;
 }
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+
+/* Narrow shell: the heading and its actions stack, and populated actions get
+   the full width to work with once a module starts using the slot. An empty
+   slot is still `hidden`, so this reserves nothing. */
+@media (max-width: 767px) {
+  .page__header {
+    flex-direction: column;
+    align-items: stretch;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .page__actions {
+    flex: 1 1 auto;
   }
 }
 
@@ -510,12 +583,64 @@
   border-color: var(--color-accent);
   box-shadow: var(--focus-halo);
 }
-/* Header/palette-trigger variant. Defined but not yet applied — the shell keeps
-   its own markup until the shell step. */
+/* Header/palette-trigger variant. It is a button, not a field: it never takes
+   text, so it says what it opens and shows the shortcut that does the same
+   thing. The cursor and the shortcut chip are what keep it from reading as an
+   input the user could type into. */
 .search--trigger {
   height: 32px;
   min-width: 248px;
+  justify-content: flex-start;
   background: var(--color-surface);
+  cursor: pointer;
+}
+.search--trigger:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-subtle);
+}
+.search--trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+.search__placeholder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search__kbd {
+  flex: 0 0 auto;
+  padding: 2px var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Narrow shell: collapse to an icon-style trigger. Only the visible secondary
+   text and the shortcut chip go — the button, its listener and its full
+   accessible name are untouched, so `aria-label` still reads "Search projects,
+   pages and actions" and ⌘K still works. The glyph does not grow; the hit area
+   widens to the 44px floor. */
+@media (max-width: 767px) {
+  .search--trigger {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    padding: 0;
+    justify-content: center;
+  }
+  .search--trigger .search__placeholder,
+  .search--trigger .search__kbd {
+    display: none;
+  }
 }
 .search__icon {
   display: inline-flex;
@@ -1341,6 +1466,16 @@ body.has-modal {
   .icon-btn,
   .icon-btn--sm,
   .icon-btn--lg {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Primary navigation. Step 2 covered buttons, fields and overlay chrome but
+     not the sidebar, which left the nav items at 38px — the one control a touch
+     user reaches for most. The glyph and the label are unchanged; only the row
+     grows. The min-width matters in the icon rail, where the row loses its
+     label and would otherwise shrink to the icon. */
+  .nav__item {
     min-width: var(--touch-target);
     min-height: var(--touch-target);
   }
