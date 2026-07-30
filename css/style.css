@@ -52,6 +52,31 @@ a {
   color: var(--color-accent);
 }
 
+/* A link had no hover treatment at all, so pointer users got no feedback. */
+a:hover {
+  color: var(--color-accent-hover);
+}
+
+/* Figures that change in place must not jitter. Applied to the values only —
+   never to labels — so the type stays proportional everywhere else. */
+.stat-tile__value,
+.stat-card__value,
+.task-totals__value,
+.workspace__fact-value,
+.deflist__value,
+.meter__text {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Avoid orphans in prose and supporting copy. Progressive: browsers without
+   text-wrap: pretty simply keep today's wrapping. */
+p,
+.page__subtitle,
+.stage-card__description,
+.settings-section__description {
+  text-wrap: pretty;
+}
+
 /* The [hidden] attribute always wins over display utilities. */
 [hidden] {
   display: none !important;
