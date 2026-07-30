@@ -426,12 +426,15 @@
 }
 
 /* Archive indicator */
+/* Alias of .notice--warning (the archived notice) and .notice--info (sample). */
 .workspace__notice {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
   color: var(--color-warning);
   font-size: var(--font-size-small);
@@ -1910,14 +1913,18 @@
   font-size: var(--font-size-small);
   color: var(--color-text-tertiary);
 }
+/* Alias of .notice--warning: tinted panel, a rail, and deliberately no full
+   border — the missing border is what ranks it below a critical notice. */
 .settings-warning {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   font-size: var(--font-size-small);
   color: var(--color-warning);
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
 }
 .settings-warning[hidden] {
@@ -2404,14 +2411,17 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Alias of .notice--warning. */
 .onboarding__warning {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   font-size: var(--font-size-small);
   color: var(--color-warning);
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
 }
 
@@ -2432,19 +2442,24 @@
 }
 
 /* --- Dashboard sample notice -------------------------------------------- */
+/* Alias of .notice--info (see components.css). Both dashboard notices are
+   informational; what differs is their content, not their severity. The
+   sample-only variant used to be a filled panel — louder than a real warning,
+   which inverted the hierarchy. It now sits at the same quiet level. */
 .dash__notice {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-surface);
+  padding: 11px 14px;
+  background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-left: var(--rail-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
 }
-/* Sample-only: the figures below are all examples, so this carries weight. */
 .dash__notice--sample {
-  background: var(--color-info-bg);
-  border-color: transparent;
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
+  border-left-color: var(--color-accent);
 }
 .dash__notice-icon {
   display: inline-flex;
@@ -2474,8 +2489,11 @@
 /* --- Sample notice in a project workspace ------------------------------- */
 .workspace__notice--sample {
   gap: var(--space-3);
+  padding: 11px 14px;
   color: var(--color-info);
-  background: var(--color-info-bg);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-left: var(--rail-width) solid var(--color-accent);
 }
 .workspace__notice--sample > span:nth-child(2) {
   flex: 1 1 auto;
@@ -2581,5 +2599,79 @@
   }
   .workspace__notice--sample {
     flex-wrap: wrap;
+  }
+}
+
+/* ==========================================================================
+   11. COARSE POINTER — module controls
+   --------------------------------------------------------------------------
+   The component-layer block in components.css covers buttons, icon buttons,
+   fields, tabs and checkboxes. This covers the controls the feature screens
+   build themselves. Same rule: grow the hit area, never the glyph, and stop
+   hiding actions behind hover.
+   ========================================================================== */
+@media (pointer: coarse) {
+  /* Projects toolbar: the grid/list toggle sits inside a padded well, so both
+     the well and its buttons need the floor. */
+  .view-toggle .icon-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Hover-revealed action clusters become permanently visible. :focus-within
+     still applies, so keyboard discoverability is unchanged. */
+  .prompt-card__actions,
+  .template-row__actions,
+  .task-row__actions,
+  .project-card__actions {
+    opacity: 1;
+  }
+
+  /* Card and row targets that are themselves buttons. */
+  .stat-tile,
+  .attention-row,
+  .pipeline-row,
+  .active-project-row,
+  .quick-action,
+  .choice-row {
+    min-height: var(--touch-target);
+  }
+  .project-card__open {
+    min-height: 24px; /* text control: the card around it is already large */
+  }
+
+  /* Chips, segmented control and the settings rail. */
+  .chip,
+  .segmented__option,
+  .settings-rail__item {
+    min-height: var(--touch-target);
+  }
+
+  /* Workflow pipeline: the <summary> is the disclosure control. */
+  .stage-panel__summary {
+    min-height: var(--touch-target);
+  }
+
+  /* Command palette: the field and every result row. */
+  .palette__input {
+    min-height: var(--touch-target);
+    font-size: 1rem; /* 16px — prevents iOS zoom-on-focus */
+  }
+  .palette__row {
+    min-height: var(--touch-target);
+  }
+
+  /* Onboarding: the two exits are the only decisions on the panel. */
+  .onboarding .btn,
+  .modal__footer .btn {
+    min-height: var(--touch-target);
+  }
+
+  /* Task rows, including the due-date control, and their labels. */
+  .task-row {
+    min-height: var(--touch-target);
+  }
+  .template-row {
+    min-height: var(--touch-target);
   }
 }

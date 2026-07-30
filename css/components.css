@@ -1003,3 +1003,256 @@ body.has-modal {
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
+
+/* --- Notice · three levels ------------------------------------------------ */
+/* A reader must be able to rank two notices without reading them. The three
+   levels differ by border weight and rail width, not only by hue, and each one
+   ships an icon plus a stated consequence — colour never carries the meaning.
+
+   Used directly by the inline application notices (js/app.js) and adopted by the
+   four notice-like surfaces that already existed (see css/modules.css). */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.notice__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.notice__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.notice__title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  /* Primary, not danger: the container is already red, and the sentence that
+     states the consequence has to stay maximally legible. */
+  color: var(--color-text-primary);
+}
+.notice__text {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-secondary);
+}
+.notice__title + .notice__text {
+  margin-top: 2px;
+}
+.notice__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Critical — full border + the strong rail. The loudest surface in the app. */
+.notice--critical {
+  padding: 13px 15px;
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger);
+  border-left-width: var(--rail-width-strong);
+}
+.notice--critical .notice__icon {
+  color: var(--color-danger);
+}
+
+/* Warning — tinted panel with a rail and NO full border. That missing border is
+   what makes it read as a step below critical at a glance. */
+.notice--warning {
+  padding: 12px 15px;
+  background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
+}
+.notice--warning .notice__icon {
+  color: var(--color-warning);
+}
+
+/* Informational — quietest. Subtle surface, ordinary hairline, accent rail. */
+.notice--info {
+  padding: 11px 14px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-left: var(--rail-width) solid var(--color-accent);
+}
+.notice--info .notice__icon {
+  color: var(--color-accent);
+}
+.notice--info .notice__text {
+  color: var(--color-text-secondary);
+}
+
+/* Inline application notices: latched storage conditions, stacked above the
+   page heading so a corner toast is never the only place a blocking problem
+   appears. Empty by default and collapsed to nothing when there is none. */
+.app-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Separates the stack from the page heading below it. Collapses with the
+     host when there is nothing to show. */
+  margin-bottom: var(--space-5);
+}
+.app-notices:empty {
+  display: none;
+}
+.app-notices .notice {
+  /* Reserve the danger rail's width on every level so stacked notices align. */
+  width: 100%;
+}
+
+/* --- Save state · four states -------------------------------------------- */
+/* CSS foundation only. The four modifiers exist so the modules can adopt them
+   in a later step; nothing here tracks or infers state. The word always carries
+   the meaning — the dot and the tint only reinforce it. */
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Always occupies its space, so nothing reflows as the state changes. */
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+.save-state__dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.save-state__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+/* The tint identifies the state and the dot carries the hue; the WORDS stay in
+   primary/secondary ink so they are legible at every state. Putting the label
+   in --color-success or --color-danger over its own tinted background lands at
+   4.48:1 and 4.23:1 — under AA — which is the same trap the critical notice
+   title avoids. */
+.save-state--saved {
+  background: var(--color-success-bg);
+  color: var(--color-text-primary);
+}
+.save-state--saved .save-state__dot,
+.save-state--saved .save-state__icon {
+  color: var(--color-success);
+}
+.save-state--saving {
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+}
+.save-state--unsaved {
+  background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+}
+.save-state--unsaved .save-state__dot,
+.save-state--unsaved .save-state__icon {
+  color: var(--color-warning);
+}
+.save-state--failed {
+  background: var(--color-danger-bg);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.save-state--failed .save-state__dot,
+.save-state--failed .save-state__icon {
+  color: var(--color-danger);
+}
+/* The pulse is a keyframe animation, so the global prefers-reduced-motion net
+   in reset.css freezes it. "Saving…" still says what is happening. */
+.save-state--saving .save-state__dot {
+  animation: save-pulse 1.4s var(--ease-standard) infinite;
+}
+@keyframes save-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   COARSE POINTER
+   --------------------------------------------------------------------------
+   Keyed on the pointer, never on width: a 1024px tablet and a 1024px laptop
+   are different devices, and a touchscreen laptop is a touch device at any
+   width. Fine-pointer sizing above is untouched.
+
+   The rule throughout is grow the HIT AREA, never the glyph — icons keep their
+   existing size and only gain padding around them. Hover-revealed controls
+   become permanently visible, because there is no hover on touch: that is the
+   half of the fix that matters most.
+   ========================================================================== */
+@media (pointer: coarse) {
+  /* Buttons — min-height only, so labels and padding keep their proportions. */
+  .btn {
+    min-height: var(--touch-target);
+  }
+  .btn--sm {
+    /* Stays visually small; the hit area comes from min-height with the label
+       vertically centred. */
+    min-height: var(--touch-target);
+  }
+
+  /* Icon buttons — square to the floor at every size, glyph unchanged. */
+  .icon-btn,
+  .icon-btn--sm,
+  .icon-btn--lg {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Overlay chrome. */
+  .modal__close,
+  .toast__close {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .toast__action {
+    min-height: var(--touch-target);
+  }
+
+  /* Fields. 16px is the threshold below which iOS zooms the page on focus. */
+  .input,
+  .search__input {
+    min-height: var(--touch-target);
+    font-size: 1rem; /* 16px */
+  }
+  .input--textarea {
+    /* A textarea is already tall; only the type size matters here. */
+    min-height: 76px;
+  }
+  .search {
+    min-height: var(--touch-target);
+  }
+
+  /* Tabs and checkboxes. The checkbox BOX keeps its drawn size — the label row
+     is what grows, so the tick mark does not balloon. */
+  .tabs__tab {
+    min-height: var(--touch-target);
+  }
+  .checkbox {
+    min-height: var(--touch-target);
+    /* A checkbox with no visible label — the Pipeline's template toggles — is
+       only as wide as its 18px box. Widen the hit area, not the drawn box.
+       Labelled checkboxes are already wider, so this is a no-op for them. */
+    min-width: var(--touch-target);
+  }
+
+  /* Hover-revealed clusters become permanently visible. Keep :focus-within
+     working — it is what makes them keyboard-discoverable on every pointer. */
+  .project-card__actions,
+  .task-row__actions {
+    opacity: 1;
+  }
+}
