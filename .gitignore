@@ -31,3 +31,26 @@ Desktop.ini
 
 # Guard against accidental tooling being introduced (this project is dependency-free)
 node_modules/
+
+# Test and QA output
+#
+# tests/README.md tells contributors to run the Playwright-driven suites, and
+# the QA programme captures screenshots while investigating layout defects.
+# None of that output belongs in the repository; the suites themselves and the
+# QA records under qa/ do.
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+tests/**/screenshots/
+tests/**/*.png
+qa/**/*.png
+qa/**/screenshots/
+
+# Release artifacts
+#
+# RELEASE.md packages the release by zipping this folder, which would otherwise
+# leave the archive sitting inside the working tree.
+StudioOS-v*.zip
+StudioOS-*.tar.gz
+*.zip
