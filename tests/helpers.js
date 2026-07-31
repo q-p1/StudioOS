@@ -19,7 +19,9 @@
  * ENVIRONMENT OVERRIDES (all optional)
  *   PLAYWRIGHT_MODULE    path to the playwright module
  *   CHROMIUM_EXECUTABLE  path to a Chromium binary
- *   PLAYWRIGHT_BROWSERS_PATH  directory holding chromium-<build>/
+ *   FIREFOX_EXECUTABLE   path to a Firefox binary
+ *   WEBKIT_EXECUTABLE    path to a WebKit launcher
+ *   PLAYWRIGHT_BROWSERS_PATH  directory holding <engine>-<build>/
  */
 'use strict';
 
@@ -56,18 +58,32 @@ function resolvePlaywright() {
   return null;
 }
 
+/**
+ * Where each engine keeps its executable inside a Playwright browsers
+ * directory, and which variable pins it explicitly.
+ */
+const ENGINES = {
+  chromium: { env: 'CHROMIUM_EXECUTABLE', dir: 'chromium', bin: ['chrome-linux', 'chrome'] },
+  firefox: { env: 'FIREFOX_EXECUTABLE', dir: 'firefox', bin: ['firefox', 'firefox'] },
+  webkit: { env: 'WEBKIT_EXECUTABLE', dir: 'webkit', bin: ['pw_run.sh'] },
+};
+
 /** Playwright finds its own browser unless this environment pins one. */
-function resolveChromium() {
-  if (process.env.CHROMIUM_EXECUTABLE) return process.env.CHROMIUM_EXECUTABLE;
+function resolveExecutable(engine) {
+  const spec = ENGINES[engine];
+  if (!spec) return null;
+  if (process.env[spec.env]) return process.env[spec.env];
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
+  const pattern = new RegExp(`^${spec.dir}-\\d+$`);
   try {
     const build = fs
       .readdirSync(root)
-      .filter((name) => /^chromium-\d+$/.test(name))
-      .sort()
+      .filter((name) => pattern.test(name))
+      // Numeric, not lexicographic: "chromium-99" must not beat "chromium-1194".
+      .sort((a, b) => Number(a.split('-')[1]) - Number(b.split('-')[1]))
       .pop();
     if (!build) return null;
-    const bin = path.join(root, build, 'chrome-linux', 'chrome');
+    const bin = path.join(root, build, ...spec.bin);
     return fs.existsSync(bin) ? bin : null;
   } catch (error) {
     return null;
@@ -75,24 +91,74 @@ function resolveChromium() {
 }
 
 /**
- * Launch Chromium, or exit 2 with a clear reason.
+ * Launch the suite browser, or exit 2 with a clear reason.
+ *
+ * Chromium unless TEST_BROWSER names another engine. The default is what the
+ * standard release audit runs, so an engine that happens not to be installed
+ * can never turn the standard suite red — it simply is not selected.
+ *
  * @returns {Promise<import('playwright').Browser>}
  */
 async function launch() {
+  const engine = (process.env.TEST_BROWSER || 'chromium').toLowerCase();
   const playwright = resolvePlaywright();
   if (!playwright) {
     console.log('SKIPPED — Playwright is not available in this environment.');
     console.log('          Install it, or set PLAYWRIGHT_MODULE, then re-run.');
     process.exit(EXIT_SKIPPED);
   }
-  const executablePath = resolveChromium();
+  if (!ENGINES[engine]) {
+    console.log(`SKIPPED — unknown TEST_BROWSER "${engine}". Expected one of: ` +
+      Object.keys(ENGINES).join(', ') + '.');
+    process.exit(EXIT_SKIPPED);
+  }
+  const executablePath = resolveExecutable(engine);
   try {
-    return await playwright.chromium.launch(executablePath ? { executablePath } : {});
+    return await playwright[engine].launch(executablePath ? { executablePath } : {});
   } catch (error) {
-    console.log('SKIPPED — no Chromium build could be launched: ' + String(error).split('\n')[0]);
+    console.log(`SKIPPED — no ${engine} build could be launched: ` +
+      String(error).split('\n')[0]);
     process.exit(EXIT_SKIPPED);
   }
   return null;
+}
+
+/**
+ * Launch a named engine for the cross-browser suite.
+ *
+ * Returns null — never a partially-working stand-in — when the requested engine
+ * is not installed or refuses to start, so the caller can exit 2 (SKIPPED). An
+ * unavailable browser must never be able to read as a pass, and must never be
+ * silently substituted with a different one.
+ *
+ * @param {'chromium'|'firefox'|'webkit'} name
+ * @returns {Promise<{browser: import('playwright').Browser, name: string, version: string}|null>}
+ */
+async function resolveBrowser(name) {
+  const engine = String(name || '').toLowerCase();
+  if (!ENGINES[engine]) {
+    console.log(`SKIPPED — unknown browser "${name}". Expected one of: ` +
+      Object.keys(ENGINES).join(', ') + '.');
+    return null;
+  }
+  const playwright = resolvePlaywright();
+  if (!playwright) {
+    console.log('SKIPPED — Playwright is not available in this environment.');
+    console.log('          Install it, or set PLAYWRIGHT_MODULE, then re-run.');
+    return null;
+  }
+  const executablePath = resolveExecutable(engine);
+  try {
+    const browser = await playwright[engine].launch(
+      executablePath ? { executablePath } : {}
+    );
+    return { browser, name: engine, version: browser.version() };
+  } catch (error) {
+    console.log(`SKIPPED — ${engine} could not be launched: ` + String(error).split('\n')[0]);
+    console.log(`          Install it (npx playwright install ${engine}), or set ` +
+      `${ENGINES[engine].env}, then re-run.`);
+    return null;
+  }
 }
 
 /* ------------------------------------------------------------------------- */
@@ -207,17 +273,45 @@ function firstProjectId(page) {
   );
 }
 
-/** Make every localStorage write throw, as a full disk or private mode would. */
+/**
+ * Make every localStorage write throw, as a full disk or private mode would.
+ *
+ * The patch goes on Storage.prototype, NOT on the localStorage instance. A
+ * Storage object exposes its keys as named properties, so in Firefox and WebKit
+ * `localStorage.setItem = fn` does not shadow the method at all — it stores a
+ * key literally called "setItem" whose value is the function source, leaving the
+ * real method in place. The injection would silently fail to install (and
+ * pollute the workspace on the way past). The prototype property is writable and
+ * configurable in Chromium, Firefox and WebKit alike.
+ */
 const BREAK_STORAGE = `(function () {
-  window.__realSetItem = window.localStorage.setItem.bind(window.localStorage);
-  window.localStorage.setItem = function () {
-    const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e;
+  var proto = Object.getPrototypeOf(window.localStorage);
+  if (!window.__realSetItem) window.__realSetItem = proto.setItem;
+  proto.setItem = function () {
+    var e = new Error('quota'); e.name = 'QuotaExceededError'; throw e;
   };
 })()`;
 
 /** Undo BREAK_STORAGE. */
 const REPAIR_STORAGE = `(function () {
-  if (window.__realSetItem) window.localStorage.setItem = window.__realSetItem;
+  var proto = Object.getPrototypeOf(window.localStorage);
+  if (window.__realSetItem) proto.setItem = window.__realSetItem;
+})()`;
+
+/**
+ * Count writes to one storage key without changing behaviour. Same prototype
+ * reasoning as BREAK_STORAGE. Returns the source of an IIFE that installs the
+ * counter; read `window.__writeCount` and call `window.__stopCounting()`.
+ */
+const COUNT_WRITES = (key) => `(function () {
+  var proto = Object.getPrototypeOf(window.localStorage);
+  var real = proto.setItem;
+  window.__writeCount = 0;
+  proto.setItem = function (k, v) {
+    if (k === ${JSON.stringify(key)}) window.__writeCount += 1;
+    return real.call(this, k, v);
+  };
+  window.__stopCounting = function () { proto.setItem = real; };
 })()`;
 
 module.exports = {
@@ -226,6 +320,7 @@ module.exports = {
   SCHEMA_VERSION,
   EXIT_SKIPPED,
   launch,
+  resolveBrowser,
   createRecorder,
   openApp,
   dismissOnboarding,
@@ -234,4 +329,5 @@ module.exports = {
   firstProjectId,
   BREAK_STORAGE,
   REPAIR_STORAGE,
+  COUNT_WRITES,
 };

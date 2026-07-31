@@ -22,6 +22,7 @@ const {
   STORAGE_KEY,
   BREAK_STORAGE,
   REPAIR_STORAGE,
+  COUNT_WRITES,
 } = require('./helpers');
 
 (async () => {
@@ -162,13 +163,8 @@ const {
 
     t.section('one write per burst');
     await hardEnter(page, `#/projects/${projectId}/workflow`);
-    const writes = await page.evaluate(async (key) => {
-      let count = 0;
-      const real = localStorage.setItem.bind(localStorage);
-      localStorage.setItem = function (k, v) {
-        if (k === key) count += 1;
-        return real(k, v);
-      };
+    const writes = await page.evaluate(async (countSrc) => {
+      new Function(countSrc)();
       const ta = document.querySelector('.workflow__rail textarea');
       ta.focus();
       for (let i = 0; i < 15; i += 1) {
@@ -177,9 +173,9 @@ const {
         await new Promise((r) => setTimeout(r, 30));
       }
       await new Promise((r) => setTimeout(r, 900));
-      localStorage.setItem = real;
-      return count;
-    }, STORAGE_KEY);
+      window.__stopCounting();
+      return window.__writeCount;
+    }, COUNT_WRITES(STORAGE_KEY));
     t.ok('a 15-keystroke burst produces exactly one durable write',
       writes === 1, String(writes));
 
