@@ -69,16 +69,14 @@ palette and the keyboard map are complete.
 
 ## Screenshots
 
-> **Placeholders.** No screenshots are committed to this repository yet. The
-> images below are the intended set; add them under `assets/images/` and replace
-> these placeholders before launch. Capture each at 1440 × 900 in both light and
-> dark.
+Captured at 1440 × 900 in the light theme, using the sample workspace StudioOS
+ships with. No real client information appears in any of them.
 
 | | |
 |---|---|
-| **Dashboard** — the daily home: what is open, what needs attention, recent work.<br>`assets/images/screenshot-dashboard.png` _(not yet captured)_ | **Projects** — search, filter and sort the full list.<br>`assets/images/screenshot-projects.png` _(not yet captured)_ |
-| **Project workflow** — the eight-stage engine with checklist, notes and next action.<br>`assets/images/screenshot-workflow.png` _(not yet captured)_ | **Prompt Library** — reusable client-message templates.<br>`assets/images/screenshot-prompts.png` _(not yet captured)_ |
-| **Settings → Data management** — export, import, reset.<br>`assets/images/screenshot-backup.png` _(not yet captured)_ | **Dark theme** — any screen, for the light/dark pair.<br>`assets/images/screenshot-dark.png` _(not yet captured)_ |
+| ![StudioOS Dashboard](assets/images/screenshot-dashboard.png)<br>**Dashboard** — what is due, what has slipped, and where every job sits in the pipeline. | ![StudioOS Projects](assets/images/screenshot-projects.png)<br>**Projects** — every booking, with search, filters and sorting. |
+| ![StudioOS project workflow](assets/images/screenshot-workflow.png)<br>**Workflow** — the eight-stage engine: current stage, checklist, notes, and one clear next action. | ![StudioOS Prompt Library](assets/images/screenshot-prompts.png)<br>**Prompt Library** — reusable client messages with placeholders filled in as you copy. |
+| ![StudioOS Resources](assets/images/screenshot-resources.png)<br>**Resources** — a shared reference library you can link to any project. | ![StudioOS Settings](assets/images/screenshot-settings.png)<br>**Settings** — studio profile, appearance, preferences, and data management. |
 
 ## Key features
 
@@ -226,8 +224,18 @@ StudioOS/
 │   ├── customer-test-script.md
 │   └── customer-feedback-form.md
 │
+├── marketplace/            # Store listing copy (not part of the shipped app)
+│   ├── PRODUCT_DESCRIPTION.md
+│   ├── SHORT_DESCRIPTION.md
+│   ├── FEATURE_LIST.md
+│   ├── RELEASE_CHECKLIST.md
+│   └── VERSION.txt
+│
 └── docs/
     ├── INSTALL.md          #   per-OS installation detail
+    ├── RELEASE-ARCHIVE.md  #   what ships in the release archive, and what does not
+    ├── BRANDING.md         #   icon review and the export sizes still required
+    ├── LICENSE-REPLACEMENT-CHECKLIST.md   # internal — must NOT ship
     ├── PRD.md              #   frozen: what the product is (source of truth)
     └── UX-Spec.md          #   frozen: how it is designed/built
 ```
@@ -531,6 +539,8 @@ introduced along the way.
 
 - **[docs/INSTALL.md](docs/INSTALL.md)** — installation on Windows, macOS and
   Linux, including Safari's local-file setting and Snap/Flatpak sandboxing.
+- **[docs/RELEASE-ARCHIVE.md](docs/RELEASE-ARCHIVE.md)** — exactly what ships in
+  the release archive, what is excluded, and how to verify a built one.
 - **[RELEASE.md](RELEASE.md)** — release notes, supported browsers, testing
   summary, backup guidance, known limitations, package contents.
 - **[CHANGELOG.md](CHANGELOG.md)** — what changed in this release.
@@ -562,6 +572,16 @@ introduced along the way.
 - **[qa/customer-test-script.md](qa/customer-test-script.md)** and
   **[qa/customer-feedback-form.md](qa/customer-feedback-form.md)** — the
   facilitated customer testing kit.
+
+**Launch preparation** — for the seller, not shipped to customers
+
+- **[marketplace/](marketplace/)** — product description, short description,
+  feature list, release checklist and version stamp.
+- **[docs/BRANDING.md](docs/BRANDING.md)** — icon review and the export sizes
+  still required before launch.
+- **[docs/LICENSE-REPLACEMENT-CHECKLIST.md](docs/LICENSE-REPLACEMENT-CHECKLIST.md)**
+  — every placeholder and internal note that must be resolved before commercial
+  release.
 
 ## Contributing
 

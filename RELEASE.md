@@ -183,9 +183,10 @@ The shipped artifact is this folder. What is in it:
 |---|---|
 | `index.html` | The application: root container plus ordered script and style tags. |
 | `css/` | Eight stylesheets, linked in cascade order. |
-| `js/` | 54 scripts: core layers, component library and one module per screen. |
+| `js/` | 45 scripts: core layers, component library and one module per screen. |
 | `data/seed-data.js` | The first-run demo workspace, embedded as JavaScript. |
-| `assets/` | `favicon.svg`; the image and font folders are placeholders. |
+| `assets/` | `favicon.svg` (**placeholder mark** — see `docs/BRANDING.md`); the font folder is a placeholder. |
+| `assets/images/` | Six product screenshots referenced by the README. Not loaded by the app. |
 
 **Documentation**
 
@@ -198,14 +199,21 @@ The shipped artifact is this folder. What is in it:
 | `SECURITY.md` | Local-only architecture, reporting, storage considerations. |
 | `LICENSE` | **Placeholder** interim terms — see Known limitations. |
 | `docs/INSTALL.md` | Per-operating-system installation. |
+| `docs/RELEASE-ARCHIVE.md` | Archive contents, exclusions, and how to verify a build. |
+| `docs/BRANDING.md` | Icon review and required export sizes. |
 | `docs/PRD.md` | Frozen product requirements — the scope source of truth. |
 | `docs/UX-Spec.md` | Frozen design-to-engineering specification. |
 | `js/components/README.md`, `js/modules/README.md` | Layer-local guides. |
 
-**Tests** — `tests/` (8 files). Not needed at runtime.
+**Tests** — `tests/` (8 scripts + README). Not needed at runtime.
 
 **QA** — `qa/` (browser matrix, customer test script, feedback form). Not needed
 at runtime.
+
+**Launch preparation** — `marketplace/` and the internal checklists under
+`docs/`. Written for the seller and **excluded from every customer archive**. The
+full breakdown of what ships is in
+[`docs/RELEASE-ARCHIVE.md`](docs/RELEASE-ARCHIVE.md).
 
 ### Packaging a release
 
