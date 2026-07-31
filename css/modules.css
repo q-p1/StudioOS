@@ -669,6 +669,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+  /* Clearance for the sticky action footer, so the last task row and the notes
+     field can always be scrolled out from under it. */
+  padding-bottom: var(--workflow-footer-space, 76px);
 }
 
 /* --- Stage track: read-only position indicator --------------------------- */
@@ -686,6 +689,19 @@
   list-style: none;
   padding: 0;
   margin: 0;
+  /* The colour the halo punches through. Defaults to the page ground and is
+     overridden by whatever panel the track actually sits on, so the ring reads
+     as a gap in the connector rather than a stripe of the wrong colour. */
+  --track-ground: var(--color-bg);
+  /* Every stage fill is a mid-tone: white numerals land between 2.2:1 and
+     4.0:1 on them and --color-ink flips with the theme while the stage colours
+     do not. This near-black is measured against all eight fills — the worst is
+     4.80:1 on Discovery and Follow-up — and is the only literal here for that
+     reason. The stage hue stays the fill; only the numeral changes. */
+  --stage-marker-ink: #101010;
+}
+.workflow__overview .stage-track {
+  --track-ground: var(--color-bg-subtle);
 }
 .stage-track__step {
   position: relative;
@@ -697,12 +713,14 @@
   gap: var(--space-2);
   text-align: center;
 }
-/* Connector lines run behind the markers, between adjacent steps. */
+/* Connector lines run behind the markers, between adjacent steps. Every marker
+   sits in the same 26px band (the small ones are inset by 2px), so one offset
+   keeps the line through the centre of all eight. */
 .stage-track__step::before,
 .stage-track__step::after {
   content: "";
   position: absolute;
-  top: 9px;
+  top: 12px;
   width: 50%;
   height: 2px;
   background: var(--color-border-strong);
@@ -717,10 +735,11 @@
 .stage-track__step:last-child::after {
   display: none;
 }
+/* Everything up to and including the approach to the current stage is done. */
 .stage-track__step.is-done::before,
 .stage-track__step.is-done::after,
 .stage-track__step.is-current::before {
-  background: var(--color-accent-solid);
+  background: var(--color-ink);
 }
 .stage-track__marker {
   position: relative;
@@ -728,8 +747,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  margin-block: 2px; /* centres the 22px markers in the 26px band */
   border-radius: var(--radius-full);
   background: var(--color-surface);
   border: 2px solid var(--color-border-strong);
@@ -739,30 +759,40 @@
   line-height: 1;
 }
 .stage-track__step.is-done .stage-track__marker {
-  background: var(--color-accent-solid);
-  border-color: var(--color-accent-solid);
-  color: var(--color-accent-text);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-ink-text);
 }
-/* The current stage is the one place the stage's own colour appears. */
+/* The current stage is the one place the stage's own colour appears. It is the
+   largest marker, it carries a halo, and its name is beside it — so its
+   identity never rests on hue alone. */
 .stage-track__step.is-current .stage-track__marker {
+  width: 26px;
+  height: 26px;
+  margin-block: 0;
   border-color: transparent;
-  color: var(--color-accent-text);
+  background: var(--stage-color);
+  color: var(--stage-marker-ink);
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  box-shadow:
+    0 0 0 4px var(--track-ground),
+    0 0 0 5px var(--stage-color);
 }
-.stage-track__marker[data-stage-order="1"] { background: var(--color-stage-1); }
-.stage-track__marker[data-stage-order="2"] { background: var(--color-stage-2); }
-.stage-track__marker[data-stage-order="3"] { background: var(--color-stage-3); }
-.stage-track__marker[data-stage-order="4"] { background: var(--color-stage-4); }
-.stage-track__marker[data-stage-order="5"] { background: var(--color-stage-5); }
-.stage-track__marker[data-stage-order="6"] { background: var(--color-stage-6); }
-.stage-track__marker[data-stage-order="7"] { background: var(--color-stage-7); }
-.stage-track__marker[data-stage-order="8"] { background: var(--color-stage-8); }
+.stage-track__marker[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.stage-track__marker[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.stage-track__marker[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.stage-track__marker[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.stage-track__marker[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.stage-track__marker[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.stage-track__marker[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.stage-track__marker[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
 .stage-track__label {
   font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
   color: var(--color-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 100%;
+  overflow-wrap: break-word;
 }
 .stage-track__step.is-current .stage-track__label {
   color: var(--color-text-primary);
@@ -790,16 +820,99 @@
 }
 
 /* --- Current stage card -------------------------------------------------- */
+/* Read left to right: what this is, which stage, what the stage is for — then
+   the same numbers the meter already carries. Nothing here is interactive. */
 .stage-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
+.stage-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
 .stage-card__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.stage-card__eyebrow {
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+.stage-card__name {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+/* The metrics rail. It wraps under the identity block rather than squeezing it,
+   so a long stage description never collides with the numbers. */
+.stage-card__metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 0 1 210px;
+  min-width: 0;
+}
+.stage-card__numeral-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
   flex-wrap: wrap;
+}
+.stage-card__numeral {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--stage-color, var(--color-text-primary));
+}
+.stage-card__numeral[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.stage-card__numeral[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.stage-card__numeral[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.stage-card__numeral[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.stage-card__numeral[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.stage-card__numeral[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.stage-card__numeral[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.stage-card__numeral[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
+/* Compact done/total. Zero tasks reads "0/0" — never a finished-looking 100%. */
+.stage-card__count {
+  margin-left: auto;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+/* The mini meter: the shared 5px track, tinted with the current stage. */
+.workflow__progress--mini {
+  gap: var(--space-2);
+}
+.workflow__progress--mini .progress {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.workflow__progress--mini .progress__fill {
+  background: var(--stage-color, var(--color-accent-solid));
+}
+.workflow__progress--mini[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.workflow__progress--mini[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.workflow__progress--mini[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.workflow__progress--mini[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.workflow__progress--mini[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.workflow__progress--mini[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.workflow__progress--mini[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.workflow__progress--mini[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
+.workflow__progress--mini .workflow__progress-text {
+  flex: 1 1 100%;
 }
 .stage-card__dot {
   width: 9px;
@@ -828,6 +941,29 @@
   font-size: var(--font-size-small);
   color: var(--color-text-secondary);
   max-width: var(--measure-body);
+  overflow-wrap: break-word; /* long supporting copy wraps rather than spills */
+}
+
+/* --- Workflow body: task column + supporting rail ------------------------ */
+/* DOM order is the reading order — main column first — so nothing is visually
+   reordered and focus can never disagree with the screen. */
+.workflow__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: start;
+  gap: var(--space-6);
+}
+.workflow__main,
+.workflow__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+/* The contextual prompt and resource panels stack in the rail — two columns
+   inside 320px would leave neither readable. */
+.workflow__rail .workflow-context {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* --- Task checklist ------------------------------------------------------ */
@@ -835,30 +971,58 @@
   display: flex;
   flex-direction: column;
 }
+/* Four regions: an 18px checkbox gutter, the flexible label, the due date, and
+   the metadata/action cluster. The checkbox keeps its own <label> element — it
+   is what names the control — and borrows the row's first two tracks through
+   subgrid, so the box and the text land on the real columns. */
 .task-row {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2);
+  column-gap: 11px;
+  row-gap: var(--space-1);
+  padding: 8px 8px 8px 4px;
   border-radius: var(--radius-sm);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
+/* Subtle rather than sunken: --color-warning on --color-bg-sunken lands at
+   4.40:1, so the hover tint is one step lighter and "Due today" stays above AA
+   in every row state. */
 .task-row:hover {
-  background: var(--color-bg-sunken);
+  background: var(--color-bg-subtle);
 }
 .task-row .checkbox {
-  flex: 1 1 auto;
+  grid-column: 1 / 3;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  gap: 0;
   min-width: 0;
-  align-items: flex-start;
+}
+.task-row .checkbox__box {
+  margin-top: 2px; /* optically centred on the label's first line */
 }
 .task-row .checkbox__label {
   overflow-wrap: anywhere;
 }
-/* A completed task recedes, but the checkbox remains the authoritative signal. */
+/* The badge belongs to the label, so it sits in the label column. */
+.task-row__badge {
+  grid-column: 2;
+  justify-self: start;
+}
+/* A completed task recedes, but stays readable — and the checkbox remains the
+   authoritative signal, so the styling is never the only thing that says it. */
 .task-row.is-done .checkbox__label {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   text-decoration: line-through;
+}
+.task-row__end {
+  grid-column: 4;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .task-row__meta {
   flex: 0 0 auto;
@@ -866,20 +1030,51 @@
   color: var(--color-text-tertiary);
   white-space: nowrap;
 }
-/* Optional per-task due date. Overdue is stated in the wording too, so the
-   colour is reinforcement rather than the only signal. */
+/* Optional per-task due date. Every state is stated in the wording — "Overdue ·
+   was due 3 Jul", "Due today", "Due tomorrow" — so the colour only reinforces
+   text that already carries the meaning. */
 .task-row__due {
-  flex: 0 0 auto;
+  grid-column: 3;
+  grid-row: 1;
   font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   white-space: nowrap;
 }
-.task-row__due.is-overdue {
-  color: var(--color-danger);
+/* Soon, but not late: warning ink on the row's own untinted ground. No tint,
+   no rail — those are reserved for a date that has actually passed. */
+.task-row__due[data-due="today"],
+.task-row__due[data-due="tomorrow"] {
+  color: var(--color-warning);
   font-weight: var(--font-weight-medium);
+}
+/* Overdue rows are tinted, so the WORDS go to primary ink and the danger hue
+   moves to the rail. --color-danger on --color-danger-bg is 4.23:1 — under AA,
+   the same trap the critical notice and the save states already avoid. */
+.task-row__due.is-overdue {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 .task-row__due[hidden] {
   display: none;
+}
+/* Only a genuinely overdue row is tinted and railed. Ticking the task flips
+   data-due in the same update that rewrites the wording, so both clear at once
+   — a completed task never keeps looking urgent. */
+.task-row[data-due="overdue"] {
+  background: var(--color-danger-bg);
+  padding-left: calc(4px + var(--rail-width));
+}
+.task-row[data-due="overdue"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: var(--rail-width);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+}
+.task-row[data-due="overdue"]:hover {
+  background: var(--color-danger-bg);
 }
 .task-row__actions {
   display: flex;
@@ -967,26 +1162,40 @@
   flex: 0 0 auto;
 }
 
-/* --- Auto-save indicator ------------------------------------------------- */
-.workflow__saved {
-  font-size: var(--font-size-caption);
-  color: var(--color-success);
+/* --- Stage notes and its save state -------------------------------------- */
+/* The indicator lives in the card head, where it holds its own space at every
+   state (the shared .save-state reserves a 26px line), so a save never nudges
+   the textarea. It is invisible until the editor has actually done something. */
+.workflow__save-state {
   opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-standard);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
-.workflow__saved.is-visible {
+.workflow__save-state.is-visible {
   opacity: 1;
+}
+.workflow__rail .input--textarea {
+  min-height: 128px;
 }
 
 /* --- Next action -------------------------------------------------------- */
+/* A normal element in source order that sticks to the bottom of the page
+   scroller. Not fixed, not portalled, not reordered — so it stays in the tab
+   order exactly where it reads. */
 .workflow__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-4);
-  padding-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  margin-inline: calc(var(--space-4) * -1);
+  background: var(--color-surface);
   border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-1);
 }
 .workflow__actions-left,
 .workflow__actions-right {
@@ -1000,26 +1209,73 @@
 }
 .workflow__hint {
   font-size: var(--font-size-small);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 @media (max-width: 1023px) {
-  /* Labels would be unreadable at eight-across, so only the current one shows. */
+  /* Every stage keeps its name. Eight labels do fit once they are allowed to
+     wrap onto a second line at the smaller step. */
   .stage-track__label {
-    display: none;
+    font-size: var(--font-size-eyebrow);
+    line-height: 1.25;
+    hyphens: auto;
   }
-  .stage-track__step.is-current .stage-track__label {
-    display: block;
-    position: absolute;
-    top: 26px;
-    white-space: nowrap;
-  }
-  .stage-track {
-    margin-bottom: var(--space-4);
+  .workflow__columns {
+    grid-template-columns: minmax(0, 1fr);
   }
   .workflow__actions-right {
     width: 100%;
     justify-content: space-between;
+  }
+  /* The footer wraps onto two rows here, so the clearance beneath it grows to
+     match — the last task row must always be scrollable out from under it. */
+  .workflow {
+    --workflow-footer-space: 124px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Four across, two down. The order is still 1→8 reading left to right, top
+     to bottom, and the connectors stop at the end of each row instead of
+     pointing into empty space. */
+  .stage-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+  .stage-track__step:nth-child(4)::after,
+  .stage-track__step:nth-child(5)::before {
+    display: none;
+  }
+  .task-row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+  .task-row__due {
+    grid-column: 2;
+    grid-row: auto;
+  }
+  .task-row__end {
+    grid-column: 3;
+  }
+  /* Actions stack and fill the row. DOM order is unchanged — nothing is
+     visually reordered — so the tab order still matches the screen. */
+  .workflow__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .workflow__actions-left,
+  .workflow__actions-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+  }
+  .workflow__actions .btn {
+    width: 100%;
+  }
+  /* Stacked full-width actions are taller again. */
+  .workflow {
+    --workflow-footer-space: 190px;
   }
 }
 
