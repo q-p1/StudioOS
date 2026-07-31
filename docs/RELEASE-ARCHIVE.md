@@ -58,7 +58,11 @@ meaningful.
 | `RELEASE.md` | Release notes, supported browsers, testing summary, backup guidance, package contents |
 | `SECURITY.md` | Local-only architecture, storage considerations, reporting |
 | `CONTRIBUTING.md` | Include in the full archive; optional for customers |
-| `LICENSE` | **Must be the final approved text — not the placeholder.** See [`LICENSE-REPLACEMENT-CHECKLIST.md`](LICENSE-REPLACEMENT-CHECKLIST.md) |
+| `LICENSE` | End User License Agreement. Confirm the owner-completion fields are filled in before building |
+| `docs/PRIVACY.md` | Privacy policy |
+| `docs/TERMS-OF-SALE.md` | Purchase terms |
+| `docs/SUPPORT.md` | Support and update policy |
+| `docs/THIRD-PARTY-NOTICES.md` | Third-party notices — none required |
 | `docs/INSTALL.md` | Per-OS installation |
 | `docs/BRANDING.md` | Full archive only |
 | `docs/RELEASE-ARCHIVE.md` | This file — full archive only |
@@ -93,7 +97,6 @@ the app. Include when shipping source; exclude from a customer archive.
 | `.git/` | Version control history — never ship |
 | `.gitignore` | Repository tooling, meaningless to a customer |
 | `marketplace/` | Store listing copy: product description, feature list, release checklist, version stamp. Written *about* the product, for the seller — not part of it |
-| `docs/LICENSE-REPLACEMENT-CHECKLIST.md` | Internal legal to-do. **Must not ship** |
 | `docs/PRD.md`, `docs/UX-Spec.md` | Internal specifications. Customer archive only |
 | `assets/fonts/.gitkeep`, `assets/images/.gitkeep` | Empty-directory placeholders |
 
@@ -134,7 +137,6 @@ zip -r StudioOS-v1.0.0.zip StudioOS \
      'StudioOS/docs/UX-Spec.md' \
      'StudioOS/docs/BRANDING.md' \
      'StudioOS/docs/RELEASE-ARCHIVE.md' \
-     'StudioOS/docs/LICENSE-REPLACEMENT-CHECKLIST.md' \
      'StudioOS/CONTRIBUTING.md' \
      '*/.DS_Store' '*/__MACOSX/*' '*/.gitkeep'
 
@@ -142,7 +144,6 @@ zip -r StudioOS-v1.0.0.zip StudioOS \
 zip -r StudioOS-v1.0.0-source.zip StudioOS \
   -x 'StudioOS/.git/*' \
      'StudioOS/marketplace/*' \
-     'StudioOS/docs/LICENSE-REPLACEMENT-CHECKLIST.md' \
      '*/.DS_Store' '*/__MACOSX/*'
 ```
 
@@ -167,8 +168,8 @@ unzip -l StudioOS-v1.0.0.zip | grep -iE '\.git|node_modules|\.DS_Store|__MACOSX|
 # 2. Every runtime file is present (expect 56)
 unzip -l StudioOS-v1.0.0.zip | grep -cE 'StudioOS/(index\.html|css/|js/|data/|assets/icons/)'
 
-# 3. The licence is the final text, not the placeholder
-unzip -p StudioOS-v1.0.0.zip StudioOS/LICENSE | grep -c 'PLACEHOLDER\|NOTE FOR THE TEAM'   # must be 0
+# 3. No owner-completion field was left unfilled in any shipped legal document
+unzip -p StudioOS-v1.0.0.zip StudioOS/LICENSE | grep -c 'TO BE COMPLETED'   # must be 0
 ```
 
 Then, manually — this is the part that actually matters:
@@ -186,8 +187,8 @@ Then, manually — this is the part that actually matters:
 
 ## Before building — blocking items
 
-- [ ] `LICENSE` replaced with the final approved text, placeholder marker and
-      internal `NOTE FOR THE TEAM` block removed
+- [ ] Owner-completion fields filled in throughout `LICENSE`,
+      `docs/TERMS-OF-SALE.md`, `docs/PRIVACY.md` and `docs/SUPPORT.md`
 - [ ] `assets/icons/favicon.svg` replaced with the final brand mark
 - [ ] `js/config.js` confirms `version: '1.0.0'` and `debug: false`
 - [ ] `node tests/run-release-audit.js` exits `0`

@@ -150,15 +150,32 @@ release.
 
 ---
 
+## Licensing
+
+StudioOS is proprietary commercial software, sold as a one-time purchase.
+Licensed per individual user, installable on up to three of your own devices,
+commercial use permitted, redistribution and resale prohibited. Updates within
+the 1.x series are included; major versions may require a new purchase.
+
+| Document | |
+|---|---|
+| [`LICENSE`](LICENSE) | End User License Agreement |
+| [`docs/TERMS-OF-SALE.md`](docs/TERMS-OF-SALE.md) | Purchase, delivery, pricing, taxes, refunds |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | Privacy policy — the application collects nothing |
+| [`docs/SUPPORT.md`](docs/SUPPORT.md) | Support scope, update policy, supported versions |
+| [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md) | No third-party code is included |
+
+Several fields in these documents are marked for completion by the licensor
+before sale — governing law, contact details, pricing, tax treatment and the
+refund policy. See `marketplace/RELEASE_CHECKLIST.md`.
+
+---
+
 ## Known limitations
 
 - **Browser storage is the only live copy.** Exports are the backup and migration
   mechanism. See above — this is the single most important thing for a user to
   understand.
-- **`LICENSE` is a placeholder.** It carries interim proprietary terms pending
-  the final, legally reviewed EULA (PRD open question OQ-13). Nothing in the
-  repository or in Settings → About should be read as final licence terms. This
-  must be resolved before commercial distribution.
 - **Edge, branded Chrome and Apple Safari were not run directly.** Their engines
   were validated; the branded browsers themselves were not.
 - **No physical device testing.** Touch behaviour was validated by emulating the
@@ -197,7 +214,11 @@ The shipped artifact is this folder. What is in it:
 | `RELEASE.md` | This file. |
 | `CONTRIBUTING.md` | Conventions, branching, commits, review, release process. |
 | `SECURITY.md` | Local-only architecture, reporting, storage considerations. |
-| `LICENSE` | **Placeholder** interim terms — see Known limitations. |
+| `LICENSE` | End User License Agreement — proprietary commercial terms. |
+| `docs/PRIVACY.md` | Privacy policy. |
+| `docs/TERMS-OF-SALE.md` | Purchase terms, delivery, pricing, taxes, refunds. |
+| `docs/SUPPORT.md` | Support scope, bug reports, update and version policy. |
+| `docs/THIRD-PARTY-NOTICES.md` | Third-party notices — none required. |
 | `docs/INSTALL.md` | Per-operating-system installation. |
 | `docs/RELEASE-ARCHIVE.md` | Archive contents, exclusions, and how to verify a build. |
 | `docs/BRANDING.md` | Icon review and required export sizes. |
@@ -223,7 +244,8 @@ full breakdown of what ships is in
 4. Decide whether `docs/`, `tests/` and `qa/` ship — `docs/PRD.md` and
    `docs/UX-Spec.md` are internal specifications, and `tests/` and `qa/` are
    development material. None of them affect the running app.
-5. **Replace `LICENSE`** with the final approved terms, and remove the
-   "NOTE FOR THE TEAM" block that the placeholder still contains.
+5. Confirm the owner-completion fields in `LICENSE`, `docs/TERMS-OF-SALE.md`,
+   `docs/PRIVACY.md` and `docs/SUPPORT.md` are filled in — governing law,
+   contact details, pricing, tax treatment and the refund policy.
 6. Verify by extracting the zip somewhere else and opening `index.html` — no
    build, no server, no configuration.

@@ -7,24 +7,47 @@ Status recorded on branch `release/v1.0-launch-preparation`.
 
 ---
 
-## 1. Licensing — **BLOCKING**
+## 1. Licensing
+
+The commercial legal package is drafted and in place. What remains is completion
+of the owner-supplied fields and independent legal review.
 
 | | Item | Status |
 |---|---|---|
-| ☐ | Final EULA / licence text drafted | **OUTSTANDING** |
-| ☐ | Licence reviewed and approved by the founder / legal counsel | **OUTSTANDING** |
-| ☐ | `LICENSE` replaced with the approved text | **OUTSTANDING** |
-| ☐ | "NOTE FOR THE TEAM (remove before distribution)" block removed from `LICENSE` | **OUTSTANDING** |
-| ☐ | `(PLACEHOLDER)` removed from the licence title | **OUTSTANDING** |
-| ☐ | Settings → About licence wording matches the final licence | **OUTSTANDING** |
-| ☐ | Licence statements in `README.md`, `RELEASE.md` and `CHANGELOG.md` updated | **OUTSTANDING** |
+| ☑ | End User License Agreement drafted (`LICENSE`) | **DONE** |
+| ☑ | Privacy policy drafted (`docs/PRIVACY.md`) | **DONE** |
+| ☑ | Terms of sale drafted (`docs/TERMS-OF-SALE.md`) | **DONE** |
+| ☑ | Support policy drafted (`docs/SUPPORT.md`) | **DONE** |
+| ☑ | Third-party notices (`docs/THIRD-PARTY-NOTICES.md`) — none required | **DONE** |
+| ☑ | Placeholder licence and its internal team note removed | **DONE** |
+| ☑ | All documentation references to placeholder licensing removed | **DONE** |
+| ☐ | **Independent legal review of the whole package** | **OUTSTANDING — BLOCKING** |
+| ☐ | Licensor legal name and registered address | **OUTSTANDING** |
+| ☐ | Governing jurisdiction and venue | **OUTSTANDING** |
+| ☐ | Support, legal and privacy contact addresses | **OUTSTANDING** |
+| ☐ | Product website address | **OUTSTANDING** |
+| ☐ | Price, currency and tax treatment (inclusive / exclusive) | **OUTSTANDING** |
+| ☐ | Payment provider and delivery window | **OUTSTANDING** |
+| ☐ | **Refund policy** | **OUTSTANDING — BLOCKING** |
+| ☐ | Support hours / time zone | **OUTSTANDING** |
+| ☐ | Publication dates on the privacy, sale and support documents | **OUTSTANDING** |
+| ☐ | Checkout captures consent to immediate delivery and waiver of the EU/UK cancellation right | **OUTSTANDING** |
+| ☐ | In-app Settings → About licence text updated (**production change — needs approval**) | **OUTSTANDING — BLOCKING** |
 | ☐ | PRD open question OQ-13 closed | **OUTSTANDING** |
 
-Full detail: [`docs/LICENSE-REPLACEMENT-CHECKLIST.md`](../docs/LICENSE-REPLACEMENT-CHECKLIST.md).
+Every owner-supplied field is marked in the documents themselves as
+`[… — TO BE COMPLETED BY LICENSOR]`. To find them all:
 
-> **Do not publish commercially until this section is complete.** The shipped
-> `LICENSE` is an unreviewed placeholder and currently contains an internal note
-> addressed to the team.
+```sh
+grep -rn "TO BE COMPLETED" LICENSE docs/
+```
+
+> **Two items genuinely block a paid release.** The package has been drafted from
+> the stated business model but **has not been reviewed by a lawyer** — it needs
+> that review before anyone pays for the software. Separately, the application's
+> Settings → About screen still tells the user the licence is a placeholder,
+> which now contradicts the shipped `LICENSE`; correcting it means changing
+> production code and requires explicit approval.
 
 ## 2. Branding — **BLOCKING for store listings**
 
@@ -168,5 +191,7 @@ Perform on the **extracted archive**, not the repository:
 **Engineering is complete.** All testing, documentation, screenshots and
 repository hygiene are done and verified.
 
-**Two commercial items block a paid release**: the final licence and the final
-brand mark. Both need a human decision, not code.
+**Three items block a paid release**: independent legal review of the commercial
+package, the seller's refund policy, and correcting the in-app Settings → About
+licence text (a production change needing approval). The final brand mark is a
+fourth, lesser item. None is an engineering problem.

@@ -65,6 +65,21 @@ account, no server and no network access.
   `SECURITY.md`, `tests/README.md` and `docs/INSTALL.md`.
 - QA kit under `qa/`: browser test matrix, customer test script, feedback form.
 
+**Commercial and legal**
+
+- End User License Agreement (`LICENSE`): proprietary commercial terms for a
+  one-time purchase, licensed per individual user, installable on up to three of
+  the licensee's own devices, commercial use permitted, redistribution and resale
+  prohibited, free updates within the 1.x series.
+- `docs/PRIVACY.md` — privacy policy. The application collects nothing: no
+  analytics, no telemetry, no accounts, no network requests.
+- `docs/TERMS-OF-SALE.md` — purchase terms, licence delivery, pricing, taxes,
+  refunds, updates, support and limitation of liability.
+- `docs/SUPPORT.md` — support scope, bug reporting, feature requests, update
+  policy and supported versions.
+- `docs/THIRD-PARTY-NOTICES.md` — records that StudioOS contains no third-party
+  code and requires no attribution.
+
 ### Changed
 
 **UI and visual polish** (v1 polish programme, steps 1–8)
@@ -113,5 +128,5 @@ account, no server and no network access.
 
 See `RELEASE.md` for the full list. In brief: browser storage is the only live
 copy and does not travel with the folder, so exports are the backup mechanism;
-`LICENSE` is a placeholder pending the final EULA; and Microsoft Edge, branded
-Google Chrome and Apple Safari were not run directly during validation.
+and Microsoft Edge, branded Google Chrome and Apple Safari were not run directly
+during validation — their engines were.

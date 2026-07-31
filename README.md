@@ -30,13 +30,12 @@ StudioOS is intended as a commercial product, delivered as a self-contained
 folder. Everything the app needs ships inside that folder; there are no external
 dependencies, no accounts, and no network calls at runtime.
 
-**Licence status.** The final licence terms are **not settled**. `LICENSE` is an
-explicit placeholder carrying interim terms pending the End-User License
-Agreement, which is still an open item (PRD OQ-13). This build therefore does
-**not** ship with a final commercial licence, and nothing in the repository or in
-the app's Settings → About should be read as one. None of that wording has been
-legally reviewed; it describes how the app behaves, and is not legal advice. The
-licence shipped with the released version is the one that will apply.
+**Licence.** StudioOS is proprietary commercial software sold as a one-time
+purchase. It is licensed per individual user, may be installed on up to three of
+your own devices, and may be used commercially. Redistribution and resale are
+prohibited. The full terms are in [`LICENSE`](LICENSE); see also
+[Terms of Sale](docs/TERMS-OF-SALE.md), [Privacy](docs/PRIVACY.md) and
+[Support](docs/SUPPORT.md).
 
 ### Privacy and data handling
 
@@ -153,8 +152,7 @@ StudioOS/
 ├── RELEASE.md              # Release notes, testing summary, package contents
 ├── CONTRIBUTING.md         # Conventions, branching, commits, review, release
 ├── SECURITY.md             # Local-only architecture, reporting, storage notes
-├── LICENSE                 # Placeholder interim terms — NOT the final licence
-│                           #   (the EULA is an open item, PRD OQ-13)
+├── LICENSE                 # End User License Agreement (proprietary, commercial)
 ├── .gitignore
 │
 ├── assets/
@@ -233,9 +231,12 @@ StudioOS/
 │
 └── docs/
     ├── INSTALL.md          #   per-OS installation detail
+    ├── PRIVACY.md          #   privacy policy
+    ├── TERMS-OF-SALE.md    #   purchase terms
+    ├── SUPPORT.md          #   support and update policy
+    ├── THIRD-PARTY-NOTICES.md  # none required — no third-party code
     ├── RELEASE-ARCHIVE.md  #   what ships in the release archive, and what does not
     ├── BRANDING.md         #   icon review and the export sizes still required
-    ├── LICENSE-REPLACEMENT-CHECKLIST.md   # internal — must NOT ship
     ├── PRD.md              #   frozen: what the product is (source of truth)
     └── UX-Spec.md          #   frozen: how it is designed/built
 ```
@@ -454,7 +455,6 @@ Stated plainly, because most of these are design decisions rather than gaps:
 - **No encryption.** Browser storage and exported backups are plain, unencrypted
   JSON. See [`SECURITY.md`](SECURITY.md).
 - **No cloud, no account, no server.** Also by design.
-- **`LICENSE` is a placeholder** pending the final EULA — see below.
 - **Edge, branded Chrome and Apple Safari were not run directly**; their engines
   were.
 - **No physical device testing** and **no screen-reader pass**.
@@ -505,8 +505,7 @@ The shipped artifact is this folder, zipped. The full packaging procedure and th
 package-contents breakdown live in **[RELEASE.md](RELEASE.md)**; in short:
 confirm `js/config.js` has `debug: false` and the intended `version`, run the
 release audit, decide whether `docs/`, `tests/` and `qa/` ship, replace the
-placeholder `LICENSE`, then verify by extracting the zip elsewhere and opening
-`index.html`.
+then verify by extracting the zip elsewhere and opening `index.html`.
 
 `?components` opens a developer-only component gallery; it is inert without that
 query parameter and harmless to ship.
@@ -547,6 +546,16 @@ introduced along the way.
 - **[SECURITY.md](SECURITY.md)** — local-only architecture, storage
   considerations, and how to report a vulnerability.
 
+**Commercial and legal**
+
+- **[LICENSE](LICENSE)** — End User License Agreement.
+- **[docs/TERMS-OF-SALE.md](docs/TERMS-OF-SALE.md)** — purchase terms, delivery,
+  pricing, taxes, refunds.
+- **[docs/PRIVACY.md](docs/PRIVACY.md)** — privacy policy.
+- **[docs/SUPPORT.md](docs/SUPPORT.md)** — support policy and update policy.
+- **[docs/THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)** — third-party
+  notices (there are none).
+
 **For developers**
 
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** — conventions, branching, commit style,
@@ -579,9 +588,7 @@ introduced along the way.
   feature list, release checklist and version stamp.
 - **[docs/BRANDING.md](docs/BRANDING.md)** — icon review and the export sizes
   still required before launch.
-- **[docs/LICENSE-REPLACEMENT-CHECKLIST.md](docs/LICENSE-REPLACEMENT-CHECKLIST.md)**
-  — every placeholder and internal note that must be resolved before commercial
-  release.
+
 
 ## Contributing
 
@@ -595,11 +602,25 @@ merits.
 
 ## License
 
-`LICENSE` carries **interim placeholder terms** — proprietary, pending the final
-End-User License Agreement, which is still an open item (PRD OQ-13). It has not
-been legally reviewed, and neither the repository nor Settings → About should be
-read as final licence terms. The licence shipped with the released version is the
-one that will apply.
+StudioOS is **proprietary commercial software**. It is not open-source software.
 
-**This must be resolved before commercial distribution.** See
-[`RELEASE.md`](RELEASE.md).
+- **One-time purchase**, no subscription.
+- **Licensed per individual user**; installable on **up to three** devices you
+  personally own.
+- **Commercial use permitted**, including paid client work.
+- **Free updates within the 1.x series**; major versions may require a new
+  purchase.
+- **Redistribution, resale and sublicensing are prohibited.**
+- Reverse engineering is prohibited except where applicable law permits it.
+
+Full terms: [`LICENSE`](LICENSE) — the End User License Agreement.
+
+The commercial documents that accompany it:
+
+| | |
+|---|---|
+| [`LICENSE`](LICENSE) | End User License Agreement — what you may do with the software |
+| [`docs/TERMS-OF-SALE.md`](docs/TERMS-OF-SALE.md) | Purchase, delivery, pricing, taxes, refunds |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | What the software does and does not collect — it collects nothing |
+| [`docs/SUPPORT.md`](docs/SUPPORT.md) | Support scope, bug reports, update policy, supported versions |
+| [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md) | StudioOS contains no third-party code |
