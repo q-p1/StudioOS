@@ -135,6 +135,6 @@ backup is the only copy that survives a wiped browser or a new computer.
 - Note the exact wording participants use for things. If they say "job" and the
   product says "project", that is a finding.
 - Capture timings for Task 4 and Task 7 specifically.
-- If the participant is on a phone or small tablet, note it prominently: a known
-  layout defect (B-1 in `browser-test-matrix.md`) affects the Workflow → Pipeline
-  screen at phone widths on touch devices.
+- Note the device type prominently for phone and small-tablet sessions: the
+  Workflow → Pipeline rows use a different two-line layout there, and we want to
+  know whether it reads well in real use.

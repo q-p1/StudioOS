@@ -71,7 +71,8 @@ full on each engine via `TEST_BROWSER=<engine> node tests/run-release-audit.js`.
 | `responsive-390.test.js` | 14 | PASS | PASS | PASS |
 | **Total** | **113** | **113/113** | **113/113** | **113/113** |
 
-Plus `tests/cross-browser-smoke.test.js`: **29/29 on each engine**.
+Plus `tests/cross-browser-smoke.test.js`: **41/41 on each engine** (29 before the
+touch-layout coverage added in `6f0e1e4`).
 
 ## 4. Responsive matrix
 
@@ -90,16 +91,17 @@ touch targets below 44×44.
 | 768×1024 | dark | fine | PASS | PASS | PASS |
 | 390×844 | light | fine | PASS | PASS | PASS |
 | 390×844 | dark | fine | PASS | PASS | PASS |
-| 1440×900 | light | coarse | PASS | PASS | FAIL (B-2) |
-| 1440×900 | dark | coarse | PASS | PASS | FAIL (B-2) |
-| 1024×800 | light | coarse | PASS | PASS | FAIL (B-2) |
-| 1024×800 | dark | coarse | PASS | PASS | FAIL (B-2) |
-| 768×1024 | light | coarse | PASS | PASS | FAIL (B-2) |
-| 768×1024 | dark | coarse | PASS | PASS | FAIL (B-2) |
-| 390×844 | light | coarse | **FAIL (B-1)** | **FAIL (B-1)** | **FAIL (B-1, B-2)** |
-| 390×844 | dark | coarse | **FAIL (B-1)** | **FAIL (B-1)** | **FAIL (B-1, B-2)** |
+| 1440×900 | light | coarse | PASS | PASS | PASS |
+| 1440×900 | dark | coarse | PASS | PASS | PASS |
+| 1024×800 | light | coarse | PASS | PASS | PASS |
+| 1024×800 | dark | coarse | PASS | PASS | PASS |
+| 768×1024 | light | coarse | PASS | PASS | PASS |
+| 768×1024 | dark | coarse | PASS | PASS | PASS |
+| 390×844 | light | coarse | PASS | PASS | PASS |
+| 390×844 | dark | coarse | PASS | PASS | PASS |
 
-Every fine-pointer cell passes in every engine. See §5 for B-1 and B-2.
+**288 of 288 route-checks pass**, after the B-1 and B-2 fixes in `871736f`.
+Before those fixes, the eight coarse-pointer cells marked above failed; see §5.
 
 **Pointer emulation only.** Coarse-pointer cells were produced by emulating the
 `(pointer: coarse)` media feature — which is exactly what the product keys its
@@ -128,8 +130,12 @@ testing was performed.**
   `@media (pointer: coarse)` block in `css/modules.css`, so the action cluster
   drops to a second line instead of squeezing the label out — the same
   `flex-wrap: wrap` treatment already applied to `.stage-row__name`.
-- **Status:** **NOT FIXED.** The change alters approved UI, which this QA task is
-  not authorised to modify. Reported for approval.
+- **Status:** **FIXED** in `871736f` (approved as Prompt 8A). The row is allowed
+  to wrap inside the existing coarse-pointer block and the label is given
+  `flex-basis: 0` with a 12ch floor, so it shares the first line with the
+  checkbox and the action cluster drops to a second line. Rows are now 116px on
+  all three engines with readable labels, 44×44 actions and no overflow.
+  Regression coverage in `tests/cross-browser-smoke.test.js` (`6f0e1e4`).
 
 ### B-2 — Narrowest filter chip is under 44 px wide under a coarse pointer
 
@@ -143,8 +149,10 @@ testing was performed.**
   `.chip` but no `min-width`, so a short label ("All") yields 12 px + text + 12 px.
 - **Smallest fix:** add `min-width: var(--touch-target)` alongside the existing
   `min-height` for `.chip` in the same coarse-pointer block.
-- **Status:** **NOT FIXED** — same authorisation reason as B-1. Meets WCAG 2.5.8
-  (AA, 24 px) but misses the product's own stated 44 × 44 standard.
+- **Status:** **FIXED** in `871736f` (approved as Prompt 8A). `min-width:
+  var(--touch-target)` added alongside the existing `min-height`; the chip now
+  measures exactly 44 × 44 in all three engines. No other chip styling changed.
+  Regression coverage in `tests/cross-browser-smoke.test.js` (`6f0e1e4`).
 
 ## 6. Not covered
 
