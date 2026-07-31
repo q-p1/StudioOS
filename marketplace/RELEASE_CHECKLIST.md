@@ -32,7 +32,7 @@ of the owner-supplied fields and independent legal review.
 | ☐ | Support hours / time zone | **OUTSTANDING** |
 | ☐ | Publication dates on the privacy, sale and support documents | **OUTSTANDING** |
 | ☐ | Checkout captures consent to immediate delivery and waiver of the EU/UK cancellation right | **OUTSTANDING** |
-| ☐ | In-app Settings → About licence text updated (**production change — needs approval**) | **OUTSTANDING — BLOCKING** |
+| ☑ | In-app Settings → About licence text updated | **DONE** — approved as Prompt 11A |
 | ☐ | PRD open question OQ-13 closed | **OUTSTANDING** |
 
 Every owner-supplied field is marked in the documents themselves as
@@ -42,12 +42,10 @@ Every owner-supplied field is marked in the documents themselves as
 grep -rn "TO BE COMPLETED" LICENSE docs/
 ```
 
-> **Two items genuinely block a paid release.** The package has been drafted from
+> **One item genuinely blocks a paid release.** The package has been drafted from
 > the stated business model but **has not been reviewed by a lawyer** — it needs
-> that review before anyone pays for the software. Separately, the application's
-> Settings → About screen still tells the user the licence is a placeholder,
-> which now contradicts the shipped `LICENSE`; correcting it means changing
-> production code and requires explicit approval.
+> that review before anyone pays for the software. The in-app Settings → About
+> text now matches the shipped `LICENSE` and no longer contradicts it.
 
 ## 2. Branding — **BLOCKING for store listings**
 
@@ -191,7 +189,6 @@ Perform on the **extracted archive**, not the repository:
 **Engineering is complete.** All testing, documentation, screenshots and
 repository hygiene are done and verified.
 
-**Three items block a paid release**: independent legal review of the commercial
-package, the seller's refund policy, and correcting the in-app Settings → About
-licence text (a production change needing approval). The final brand mark is a
-fourth, lesser item. None is an engineering problem.
+**Two items block a paid release**: independent legal review of the commercial
+package, and the seller's refund policy. The final brand mark is a third, lesser
+item. None is an engineering problem.

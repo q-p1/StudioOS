@@ -7,7 +7,7 @@
  *   Appearance       — light / dark / follow system
  *   Preferences      — the defaults new work starts from
  *   Data management  — export, import, reset, sample content, room used
- *   About            — version, privacy, licence status, and the offline promise
+ *   About            — version, privacy, licence summary, and the offline promise
  *
  * WHAT PERSISTS AND HOW
  *   Profile and preference fields autosave on a short debounce and again on
@@ -459,10 +459,10 @@
    *   no network requests, there is no StudioOS server to receive anything, and
    *   an exported backup is a plain file the user owns.
    *
-   *   The licence is NOT settled. The LICENSE file in the folder is an explicit
-   *   placeholder pending the final agreement, so this section says exactly that
-   *   rather than describing terms that do not exist yet. None of this wording is
-   *   a legal document, and it does not claim to have been reviewed as one.
+   *   The licence block summarises the LICENSE file shipped in the folder; it is
+   *   a plain-language pointer, not the agreement itself, and the agreement
+   *   governs wherever the two could be read differently. Keep it in step with
+   *   LICENSE: if the terms change, this text changes with them.
    */
   const PRIVACY_POINTS = [
     'Your workspace is stored locally, in this browser, on this device — projects, ' +
@@ -478,7 +478,7 @@
   function buildAboutSection() {
     const rows = [
       ['Version', `${config.appName} ${config.version}`],
-      ['Licence', 'Final terms pending release preparation'],
+      ['Licence', 'Single-user commercial licence. See LICENSE in this folder.'],
       ['Data format', `Backup schema v${StudioOS.schema.CURRENT_VERSION}`],
       ['Connectivity', 'Runs fully offline. No account, no server, no tracking.'],
     ];
@@ -518,12 +518,11 @@
           dom.el('p', {
             class: 'settings-hint',
             text:
-              'The final licence terms for StudioOS are still being prepared for release. The ' +
-              'LICENSE file included in this folder is a placeholder with interim terms, not a ' +
-              'finished agreement, and this copy does not ship with a final commercial licence. ' +
-              'This wording has not been reviewed by a lawyer and is not legal advice — it ' +
-              'describes how the app behaves. The licence that ships with the released version ' +
-              'will be the one that applies.',
+              'StudioOS is commercial software, licensed to one person as a one-time purchase. ' +
+              'You may install it on up to three of your own devices and use it for paid client ' +
+              'work. You may not redistribute, resell or sublicense it. Updates within version ' +
+              '1.x are included. The full agreement is the LICENSE file in this folder, and it ' +
+              'is what applies — this summary is only a plain-language pointer to it.',
           }),
         ]),
 
@@ -540,7 +539,7 @@
           onClick: () => StudioOS.keyboard.openHelp(),
         }),
       ],
-      'What this copy of StudioOS is, what it does with your data, and where the licence stands.'
+      'What this copy of StudioOS is, what it does with your data, and how it is licensed.'
     );
   }
 
