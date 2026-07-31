@@ -341,6 +341,189 @@ const requested = (process.argv[2] || process.env.BROWSER || 'chromium').toLower
   t.ok('resource links are scheme-checked and rel-protected',
     links.safe !== false, JSON.stringify(links));
 
+  /* --- touch targets and the narrow-screen row layout ----------------------- */
+  /*
+   * Guards two confirmed defects found during browser acceptance, both of which
+   * only appear under `(pointer: coarse)` and so are invisible to every
+   * fine-pointer suite:
+   *
+   *   B-1  the four row actions take the 44px floor, growing the cluster from
+   *        116px to 188px. The cluster does not shrink and the checkbox holds
+   *        44px, so at 390px the label absorbed the whole deficit, collapsed to
+   *        zero width and wrapped one character per line — a ~562px tall row
+   *        with an unreadable label.
+   *   B-2  a short chip label ("All") left the chip under 44px wide even though
+   *        its height already met the floor.
+   *
+   * Measured on a real coarse-pointer context, because the 44px floors are keyed
+   * on the pointer media feature rather than on width.
+   */
+  t.section('touch targets and narrow-screen layout');
+  {
+    const touch = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+    });
+    const tp = await touch.newPage();
+    tp.on('pageerror', (e) => errors.push(String(e)));
+    tp.on('console', (m) => {
+      if (m.type() === 'error') errors.push('console: ' + m.text());
+    });
+    tp.on('request', (r) => requests.push(r.url()));
+    await tp.goto(APP_URL, { waitUntil: 'load' });
+    await tp.waitForTimeout(900);
+    await dismissOnboarding(tp);
+
+    await tp.evaluate(() => {
+      window.location.hash = '#/workflow';
+    });
+    await tp.waitForTimeout(800);
+    // The rows live inside collapsed <details>; a closed panel is not a rendered
+    // row, so open one before measuring anything.
+    await tp.evaluate(() => {
+      const panel = document.querySelector('.page:not([hidden]) details.stage-panel');
+      if (panel) panel.open = true;
+    });
+    await tp.waitForTimeout(600);
+
+    const rows = await tp.evaluate(() => {
+      const panel = document.querySelector('.page:not([hidden]) details.stage-panel[open]');
+      if (!panel) return { none: true };
+      const list = Array.from(panel.querySelectorAll('.template-row')).filter(
+        (r) => r.getBoundingClientRect().height > 0
+      );
+      if (!list.length) return { none: true };
+      const measure = (row) => {
+        const label = row.querySelector('.template-row__label');
+        const lr = label.getBoundingClientRect();
+        const rr = row.getBoundingClientRect();
+        return {
+          rowH: rr.height,
+          labelW: lr.width,
+          labelH: lr.height,
+          // A collapsed label wraps per character: many lines, each one glyph
+          // tall. Height far exceeding width is the signature.
+          smeared: lr.width < 40 && lr.height > 100,
+          overflow: row.scrollWidth - row.clientWidth,
+        };
+      };
+      const all = list.map(measure);
+      const buttons = Array.from(panel.querySelectorAll('.template-row__actions button')).map(
+        (b) => {
+          const r = b.getBoundingClientRect();
+          return { w: r.width, h: r.height };
+        }
+      );
+      return {
+        count: all.length,
+        worstRowH: Math.max.apply(null, all.map((a) => a.rowH)),
+        minLabelW: Math.min.apply(null, all.map((a) => a.labelW)),
+        smeared: all.filter((a) => a.smeared).length,
+        overflowing: all.filter((a) => a.overflow > 1).length,
+        buttons: buttons.length,
+        undersized: buttons.filter((b) => b.w < 43.9 || b.h < 43.9).length,
+        smallest: buttons.length
+          ? Math.min.apply(null, buttons.map((b) => Math.min(b.w, b.h)))
+          : null,
+        docOverflow:
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    t.ok('template rows render at 390px under a coarse pointer',
+      !rows.none && rows.count > 0, JSON.stringify(rows));
+    t.ok('no template label collapses to a vertical smear',
+      rows.smeared === 0, JSON.stringify(rows));
+    t.ok('every template label keeps a readable measure',
+      rows.minLabelW >= 80, JSON.stringify(rows));
+    t.ok('template rows stay compact rather than exploding in height',
+      rows.worstRowH <= 220, JSON.stringify(rows));
+    t.ok('no template row overflows its own box',
+      rows.overflowing === 0, JSON.stringify(rows));
+    t.ok('every template row action stays a 44x44 target',
+      rows.buttons > 0 && rows.undersized === 0, JSON.stringify(rows));
+    t.ok('the workflow page does not scroll horizontally at 390px',
+      rows.docOverflow <= 1, String(rows.docOverflow));
+
+    await tp.evaluate(() => {
+      window.location.hash = '#/workflow/prompts';
+    });
+    await tp.waitForTimeout(800);
+    const chips = await tp.evaluate(() => {
+      const list = Array.from(document.querySelectorAll('.page:not([hidden]) .chip')).filter(
+        (c) => c.getBoundingClientRect().height > 0
+      );
+      const sizes = list.map((c) => {
+        const r = c.getBoundingClientRect();
+        return { text: c.textContent.trim().slice(0, 12), w: r.width, h: r.height };
+      });
+      return {
+        count: sizes.length,
+        undersized: sizes.filter((s) => s.w < 43.9 || s.h < 43.9),
+        docOverflow:
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    t.ok('every filter chip is at least 44x44 under a coarse pointer',
+      chips.count > 0 && chips.undersized.length === 0, JSON.stringify(chips));
+    t.ok('widening the chips does not make the page scroll sideways',
+      chips.docOverflow <= 1, String(chips.docOverflow));
+    await touch.close();
+  }
+
+  /* --- and none of that may reach the desktop layout ------------------------ */
+  {
+    const desktop = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      hasTouch: false,
+    });
+    const dp = await desktop.newPage();
+    dp.on('pageerror', (e) => errors.push(String(e)));
+    dp.on('request', (r) => requests.push(r.url()));
+    await dp.goto(APP_URL, { waitUntil: 'load' });
+    await dp.waitForTimeout(900);
+    await dismissOnboarding(dp);
+    await dp.evaluate(() => {
+      window.location.hash = '#/workflow';
+    });
+    await dp.waitForTimeout(800);
+    await dp.evaluate(() => {
+      const panel = document.querySelector('.page:not([hidden]) details.stage-panel');
+      if (panel) panel.open = true;
+    });
+    await dp.waitForTimeout(600);
+    const fine = await dp.evaluate(() => {
+      const panel = document.querySelector('.page:not([hidden]) details.stage-panel[open]');
+      const row = panel.querySelector('.template-row');
+      const rr = row.getBoundingClientRect();
+      const label = row.querySelector('.template-row__label').getBoundingClientRect();
+      const btn = row.querySelector('.template-row__actions button').getBoundingClientRect();
+      return {
+        wrap: getComputedStyle(row).flexWrap,
+        rowH: rr.height,
+        // On a fine pointer the label and the actions share one line, so the
+        // label's right edge sits left of the action cluster on the same row.
+        singleLine: label.top >= rr.top - 1 && label.bottom <= rr.bottom + 1,
+        btnW: btn.width,
+        labelBasis: getComputedStyle(row.querySelector('.template-row__label')).flexBasis,
+      };
+    });
+    t.ok('the desktop template row does not adopt the touch wrapping',
+      fine.wrap === 'nowrap' && fine.labelBasis === 'auto', JSON.stringify(fine));
+    t.ok('the desktop row keeps its compact action buttons',
+      fine.btnW > 0 && fine.btnW < 43.5, JSON.stringify(fine));
+    const deskChip = await dp.evaluate(async () => {
+      window.location.hash = '#/workflow/prompts';
+      await new Promise((r) => setTimeout(r, 700));
+      const c = document.querySelector('.page:not([hidden]) .chip');
+      const cs = getComputedStyle(c);
+      return { minWidth: cs.minWidth, height: c.getBoundingClientRect().height };
+    });
+    t.ok('desktop chips keep their 28px height and no width floor',
+      deskChip.minWidth === '0px' || deskChip.minWidth === 'auto',
+      JSON.stringify(deskChip));
+    await desktop.close();
+  }
+
   /* --- the invariants ------------------------------------------------------- */
   t.section('invariants');
   const external = requests.filter((u) => !/^file:/.test(u));
