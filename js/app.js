@@ -36,6 +36,121 @@
   let recoveryNotice = null;
   let persistenceNotice = null;
 
+  /* ----------------------------------------------------------------------- */
+  /* Inline storage notices                                                  */
+  /* ----------------------------------------------------------------------- */
+
+  /**
+   * A latched storage problem shown only as a corner toast is missable, and
+   * these conditions block saving. Each one therefore also renders inline at the
+   * top of the content region, above whichever page is showing, and stays there
+   * for as long as the condition holds.
+   *
+   * The host is one element inserted ahead of the five page containers. Those
+   * containers are toggled with `hidden` rather than rebuilt, so a single host
+   * outside them survives every navigation without the UI layer, the router or
+   * the storage service knowing anything about it.
+   *
+   * ANNOUNCED ONCE. The inline notice owns the announcement — critical uses
+   * role="alert", the degraded-but-usable one uses role="status". Its twin toast
+   * is shown with `announce: false`, so the same sentence is not read twice.
+   * The toast stays visible and both of its buttons stay operable.
+   */
+  const inlineNotices = Object.create(null);
+  /** Rendered before the shell exists at boot; flushed once it does. */
+  let inlineHost = null;
+
+  /** Most severe first, so the stack reads top-down by consequence. */
+  const NOTICE_ORDER = ['critical', 'warning', 'info'];
+
+  function ensureInlineHost() {
+    if (inlineHost && inlineHost.isConnected) return inlineHost;
+    const content = StudioOS.utils.qs('.app-shell__content');
+    if (!content) return null;
+    inlineHost = StudioOS.utils.qs('.app-notices', content);
+    if (!inlineHost) {
+      inlineHost = StudioOS.dom.el('div', {
+        class: 'app-notices',
+        attrs: { 'aria-label': 'Workspace status' },
+      });
+      content.insertBefore(inlineHost, content.firstChild);
+    }
+    return inlineHost;
+  }
+
+  /**
+   * Register (or replace) one inline notice.
+   * @param {string} id       stable key, so a repeated condition never stacks
+   * @param {Object} notice   { level, title, message, action? }
+   */
+  function showInlineNotice(id, notice) {
+    inlineNotices[id] = notice;
+    renderInlineNotices();
+  }
+
+  function buildInlineNotice(notice) {
+    const { dom, icons, components } = StudioOS;
+    const isCritical = notice.level === 'critical';
+
+    const children = [
+      dom.el('span', {
+        class: 'notice__icon',
+        html: icons.get(isCritical ? 'warning' : notice.level === 'info' ? 'info' : 'warning', {
+          size: 17,
+        }),
+        attrs: { 'aria-hidden': 'true' },
+      }),
+      dom.el('div', { class: 'notice__body' }, [
+        dom.el('p', { class: 'notice__title', text: notice.title }),
+        dom.el('p', { class: 'notice__text', text: notice.message }),
+      ]),
+    ];
+
+    if (notice.action) {
+      children.push(
+        dom.el('div', { class: 'notice__actions' }, [
+          components.Button.create({
+            label: notice.action.label,
+            variant: isCritical ? 'destructive' : 'secondary',
+            size: 'sm',
+            onClick: notice.action.onClick,
+          }),
+        ])
+      );
+    }
+
+    return dom.el(
+      'div',
+      {
+        class: `notice notice--${notice.level}`,
+        // Critical interrupts; a degraded-but-usable condition does not.
+        attrs: { role: isCritical ? 'alert' : 'status' },
+      },
+      children
+    );
+  }
+
+  function renderInlineNotices() {
+    const host = ensureInlineHost();
+    if (!host) return;
+
+    StudioOS.dom.clear(host);
+    Object.keys(inlineNotices)
+      .sort(
+        (a, b) =>
+          NOTICE_ORDER.indexOf(inlineNotices[a].level) -
+          NOTICE_ORDER.indexOf(inlineNotices[b].level)
+      )
+      .forEach((id) => host.append(buildInlineNotice(inlineNotices[id])));
+  }
+
+  /** Drop a notice whose condition has cleared (only persistence recovers). */
+  function clearInlineNotice(id) {
+    if (!inlineNotices[id]) return;
+    delete inlineNotices[id];
+    renderInlineNotices();
+  }
+
   /**
    * Point every route at the UI layer, which shows the page and hands the params
    * to that page's module. One handler shape for all five routes — the modules
@@ -56,36 +171,46 @@
    */
   function reportStorageStatus(status) {
     const C = StudioOS.components;
+    const openDataSettings = () => StudioOS.router.navigate('settings', { section: 'data' });
 
     if (status.status === 'recovery-blocked') {
+      const title = 'Original workspace data is protected';
+      const message =
+        'StudioOS could not create and verify a recovery copy, so the original stored ' +
+        'value was left untouched. This tab is using temporary seed data, and saving is ' +
+        'disabled to protect the original. Open recovery options only if you choose to reset it.';
+      const action = { label: 'Open recovery options', onClick: openDataSettings };
+
+      // Saving is disabled: a blocking condition, so critical.
+      showInlineNotice('recovery-blocked', { level: 'critical', title, message, action });
       recoveryNotice = C.Toast.show({
         variant: 'error',
-        title: 'Original workspace data is protected',
-        message:
-          'StudioOS could not create and verify a recovery copy, so the original stored ' +
-          'value was left untouched. This tab is using temporary seed data, and saving is ' +
-          'disabled to protect the original. Open recovery options only if you choose to reset it.',
+        title,
+        message,
         duration: 0,
-        action: {
-          label: 'Open recovery options',
-          onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
-        },
+        action,
+        announce: false,
       });
       return;
     }
 
     if (!status.available) {
+      const title = 'StudioOS cannot save in this browser';
+      const message =
+        'Your work will be lost when you close the tab. This usually means private ' +
+        'browsing or blocked site data. Export a backup to keep anything you do now.';
+      const action = { label: 'Open Settings', onClick: openDataSettings };
+
+      // Nothing can persist at all — blocking, so critical, even though the
+      // toast keeps its shipped 'warning' variant.
+      showInlineNotice('storage-unavailable', { level: 'critical', title, message, action });
       C.Toast.show({
         variant: 'warning',
-        title: 'StudioOS cannot save in this browser',
-        message:
-          'Your work will be lost when you close the tab. This usually means private ' +
-          'browsing or blocked site data. Export a backup to keep anything you do now.',
+        title,
+        message,
         duration: 0,
-        action: {
-          label: 'Open Settings',
-          onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
-        },
+        action,
+        announce: false,
       });
       return;
     }
@@ -96,18 +221,26 @@
     }
 
     if (status.status === 'recovered') {
+      const title = 'Some saved data could not be read';
+      const message =
+        'StudioOS recovered what it could and kept the unreadable copy aside. Check your ' +
+        'projects, and restore from a backup if something is missing.';
+
+      // Already recovered and fully usable: degraded, not blocking, so warning.
+      showInlineNotice('recovered', { level: 'warning', title, message });
       C.Toast.show({
         variant: 'warning',
-        title: 'Some saved data could not be read',
-        message:
-          'StudioOS recovered what it could and kept the unreadable copy aside. Check your ' +
-          'projects, and restore from a backup if something is missing.',
+        title,
+        message,
         duration: 0,
+        announce: false,
       });
       return;
     }
 
     if (status.migration && status.migration.applied && status.migration.applied.length) {
+      // Not latched and not a problem — this one stays a transient toast that
+      // announces itself, and gets no inline surface.
       C.Toast.show({
         variant: 'info',
         title: 'Your data was upgraded',
@@ -123,17 +256,21 @@
   function reportStorageConflict() {
     if (conflictNotice) return;
 
+    const title = 'Newer data exists in another tab';
+    const message =
+      'This tab was blocked from saving so it cannot overwrite that data. If you entered ' +
+      'anything here, copy it or export a backup before reloading this tab to continue.';
+    const action = { label: 'Reload newer data', onClick: () => window.location.reload() };
+
+    // Latched until reload and blocks every save: critical.
+    showInlineNotice('conflict', { level: 'critical', title, message, action });
     conflictNotice = StudioOS.components.Toast.show({
       variant: 'error',
-      title: 'Newer data exists in another tab',
-      message:
-        'This tab was blocked from saving so it cannot overwrite that data. If you entered ' +
-        'anything here, copy it or export a backup before reloading this tab to continue.',
+      title,
+      message,
       duration: 0,
-      action: {
-        label: 'Reload newer data',
-        onClick: () => window.location.reload(),
-      },
+      action,
+      announce: false,
     });
   }
 
@@ -146,19 +283,26 @@
       return;
     }
 
+    const title = 'Not saved';
+    const message =
+      'StudioOS could not write the latest operation to browser storage. The durable ' +
+      'workspace was not updated, and unsaved changes in this tab may disappear after ' +
+      'refresh or closing the browser. Free browser storage, then press Ctrl/Cmd-S to ' +
+      'retry unsaved edits or repeat the failed import or reset.';
+    const action = {
+      label: 'Open Settings',
+      onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
+    };
+
+    // A write has already failed and work is at risk: critical.
+    showInlineNotice('persistence', { level: 'critical', title, message, action });
     persistenceNotice = StudioOS.components.Toast.show({
       variant: 'error',
-      title: 'Not saved',
-      message:
-        'StudioOS could not write the latest operation to browser storage. The durable ' +
-        'workspace was not updated, and unsaved changes in this tab may disappear after ' +
-        'refresh or closing the browser. Free browser storage, then press Ctrl/Cmd-S to ' +
-        'retry unsaved edits or repeat the failed import or reset.',
+      title,
+      message,
       duration: 0,
-      action: {
-        label: 'Open Settings',
-        onClick: () => StudioOS.router.navigate('settings', { section: 'data' }),
-      },
+      action,
+      announce: false,
     });
   }
 
@@ -212,6 +356,8 @@
       if (reason === 'save-recovered' && persistenceNotice) {
         persistenceNotice.dismiss();
         persistenceNotice = null;
+        // The condition cleared, so its inline surface goes with the toast.
+        clearInlineNotice('persistence');
       }
       if (reason === 'recovery-reset' && recoveryNotice) {
         recoveryNotice.dismiss();
@@ -231,6 +377,11 @@
 
     // --- Step 5: build the application shell --------------------------------
     StudioOS.ui.mount(root);
+
+    // A conflict detected during step 3 was recorded before the shell existed,
+    // so paint anything already queued now that there is somewhere to put it.
+    // This adds no step and reorders none — it only flushes.
+    renderInlineNotices();
 
     // --- Step 6: routing renders the first screen ---------------------------
     registerRoutes();

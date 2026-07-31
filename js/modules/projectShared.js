@@ -295,12 +295,48 @@
     return dom.el('div', { class: 'project-card__actions' }, buttons);
   }
 
+  /**
+   * The card's ONE primary control: a real button carrying the project title.
+   *
+   * WHY THE TITLE AND NOT THE CARD (AUD-P1-10). The card used to be
+   * `role="button"` while containing the Edit/Duplicate/Archive/Delete buttons —
+   * an interactive element inside an interactive element, which is invalid and
+   * leaves a screen reader unable to reach the actions from the card. The card is
+   * now an inert container, and this is the only thing that opens the project.
+   *
+   * The accessible name starts with the visible title, so it satisfies "label in
+   * name" while still saying what activating it does.
+   */
+  function buildOpenControl(project) {
+    const button = dom.el('button', {
+      class: 'project-card__open',
+      type: 'button',
+      text: project.title,
+      attrs: {
+        // The title is the visible label; the badges are not part of this
+        // control's content, so "sample" is said here or it is never announced.
+        'aria-label': isSample(project)
+          ? `${project.title}, sample project — open project`
+          : `${project.title} — open project`,
+      },
+      on: {
+        click: () => StudioOS.router.navigate('projects', { projectId: project.id }),
+      },
+    });
+    return button;
+  }
+
   /** The reusable pieces of a card, arranged differently per layout. */
   function buildCardParts(project, stages, options) {
     const progress = progressOf(project, stages);
 
     const heading = dom.el('div', { class: 'project-card__heading' }, [
-      dom.el('h3', { class: 'project-card__title', text: project.title }),
+      // h2, not h3: project cards render only in the Projects list, whose one
+      // heading above them is the page h1. An h3 there skipped a level for
+      // screen-reader users navigating by heading. The tag carries no styling
+      // — reset.css makes every heading inherit its size and weight — so the
+      // card looks and behaves exactly as before.
+      dom.el('h2', { class: 'project-card__title' }, [buildOpenControl(project)]),
       dom.el('p', {
         class: 'project-card__client',
         text: project.clientName
@@ -374,27 +410,19 @@
       {
         class: classes.join(' '),
         dataset: { projectId: project.id },
-        // The whole card opens the project; the quick actions above opt out by
-        // stopping propagation.
-        attrs: {
-          role: 'button',
-          tabindex: '0',
-          // An explicit name replaces the card's content for a screen reader, so
-          // "sample" has to be said here or the badge would be silent.
-          'aria-label': isSample(project)
-            ? `Open ${project.title}, sample project`
-            : `Open ${project.title}`,
-        },
+        // No role and no tabindex: the card is a plain container, so the title
+        // button and the four action buttons are five independent siblings in the
+        // accessibility tree rather than buttons nested inside a button.
+        //
+        // Clicking the card surface still opens the project. That is a
+        // convenience for the mouse only — it adds no semantics and no tab stop,
+        // and the keyboard path is the real button in the heading, so nothing
+        // here is reachable only by pointer.
         on: {
           click: (event) => {
             if (event.target.closest('.project-card__actions')) return;
-            open();
-          },
-          keydown: (event) => {
-            if (event.key !== 'Enter' && event.key !== ' ') return;
-            // Let the action buttons handle their own keys.
-            if (event.target !== card) return;
-            event.preventDefault();
+            // The title button fires its own handler; don't open twice.
+            if (event.target.closest('.project-card__open')) return;
             open();
           },
         },

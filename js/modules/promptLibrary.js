@@ -555,7 +555,12 @@
             dom.el('div', { class: 'prompt-card__meta' }, meta),
             favourite,
           ]),
-          dom.el('h3', { class: 'prompt-card__title', text: prompt.title }),
+          // The level depends on what sits above the card. In the standalone
+          // library the only heading above is the page h1, so an h3 skipped a
+          // level; inside a project the workspace title is already an h2, so
+          // h3 is the correct child of it. Purely semantic: reset.css makes
+          // headings inherit size and weight, so nothing moves on screen.
+          dom.el(inProject ? 'h3' : 'h2', { class: 'prompt-card__title', text: prompt.title }),
           dom.el('p', { class: 'prompt-card__body', text: prompt.body }),
           dom.el('div', { class: 'prompt-card__footer' }, [
             copyButton,

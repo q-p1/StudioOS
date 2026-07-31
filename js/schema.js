@@ -132,6 +132,18 @@
       label: str(i.label),
       done: bool(i.done, false),
       doneAt: dateOrNull(i.doneAt),
+      /**
+       * Optional per-task due date, so the Dashboard can surface overdue work
+       * (PRD FR-7). It belongs to THIS project's task only — stage task
+       * templates carry no dates, so setting one never touches the workflow
+       * definition or any other project.
+       *
+       * Additive and defaulted: `dateOrNull` turns a missing field into null and
+       * discards an unparseable value, so tasks written before this field existed
+       * stay valid and a damaged date can never poison a date calculation. No
+       * migration and no schema version bump are needed.
+       */
+      dueDate: dateOrNull(i.dueDate),
       /** true when added ad-hoc to one project (not from the stage template). */
       custom: bool(i.custom, false),
       order: int(i.order, 0),

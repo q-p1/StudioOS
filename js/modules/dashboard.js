@@ -97,10 +97,52 @@
   }
 
   /**
+   * Overdue task rows for one project (PRD FR-7).
+   *
+   * A task is overdue when it has a USABLE due date in the past and is not done.
+   * `utils.daysUntil` returns null for a missing or unparseable value, so a
+   * damaged date is skipped rather than producing NaN and corrupting the sort.
+   *
+   * The caller has already narrowed to active, undeleted projects, so archived,
+   * cancelled, completed and deleted projects contribute nothing.
+   */
+  function overdueTaskRows(project) {
+    const tasks = Array.isArray(project.tasks) ? project.tasks : [];
+    const rows = [];
+
+    tasks.forEach((task) => {
+      if (!task || task.done) return;
+      const days = utils.daysUntil(task.dueDate);
+      if (days == null || days >= 0) return;
+      rows.push({
+        project,
+        task,
+        days,
+        overdue: true,
+        tab: 'workflow',
+        kind: 'task',
+        icon: 'warning',
+        what: task.label || 'Untitled task',
+        // The date itself, not just "5 days ago", so the row is unambiguous.
+        detail: `Task was due ${utils.formatDate(task.dueDate, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })}`,
+      });
+    });
+
+    return rows;
+  }
+
+  /**
    * Build the "needs attention" rows, most urgent first.
    *
-   * Urgency is a single sort key (days until the thing happens), so an overdue
-   * delivery always outranks a shoot next week without any special-casing.
+   * Two sort keys. Anything overdue comes before anything merely upcoming, and
+   * within each group the closest date wins — so the most overdue task or
+   * delivery is always the first thing on the page, and a shoot next week can
+   * never appear above work that is already late.
+   *
    * Each row names the project, what is due, and when.
    */
   function computeAttention(projects) {
@@ -112,6 +154,7 @@
         rows.push({
           project,
           days: deadline,
+          overdue: deadline < 0,
           tab: 'workflow',
           kind: deadline < 0 ? 'overdue' : 'delivery',
           icon: deadline < 0 ? 'warning' : 'clock',
@@ -124,16 +167,25 @@
         rows.push({
           project,
           days: shoot,
+          overdue: false,
           tab: 'workflow',
           kind: 'shoot',
           icon: 'calendar',
           what: 'Shoot day',
         });
       }
+
+      overdueTaskRows(project).forEach((row) => rows.push(row));
     });
 
-    rows.sort((a, b) => a.days - b.days);
-    return rows.slice(0, ATTENTION_LIMIT);
+    rows.sort((a, b) => {
+      if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
+      return a.days - b.days;
+    });
+
+    // `all` is the same single pass, kept rather than discarded: the hero
+    // summary counts from it instead of walking the projects a second time.
+    return { rows: rows.slice(0, ATTENTION_LIMIT), total: rows.length, all: rows };
   }
 
   /**
@@ -239,6 +291,58 @@
   /* ======================================================================= */
 
   /**
+   * The page's opening: who this is for on the left, where the studio stands on
+   * the right.
+   *
+   * Every figure here is read off work already done — `stats.active` from
+   * `computeStats`, and the other two counted from the attention rows
+   * `computeAttention` has already built and sorted. Nothing is queried again
+   * and no date is parsed twice. The card is a readout, not a control: the stat
+   * tiles below are the way into Projects, so this adds no second set of
+   * navigation targets.
+   *
+   * @param {Object} stats — from computeStats
+   * @param {{all:Array}} attention — from computeAttention
+   */
+  function buildHero(stats, attention) {
+    const all = attention.all || [];
+    const summary = [
+      { label: 'Active projects', value: stats.active },
+      { label: 'Due today', value: all.filter((row) => row.days === 0).length },
+      // Task rows are only ever pushed when a task is already overdue.
+      { label: 'Overdue tasks', value: all.filter((row) => row.kind === 'task').length },
+    ];
+
+    return dom.el('section', { class: 'dash__hero' }, [
+      dom.el('div', { class: 'dash__hero-intro' }, [
+        dom.el('p', { class: 'dash__hero-eyebrow', text: 'Dashboard' }),
+        dom.el('h2', { class: 'dash__hero-title', text: 'Welcome back' }),
+        dom.el('p', {
+          class: 'dash__hero-copy',
+          text:
+            'Here is where your studio stands right now — what is running, what is due, ' +
+            'and what has slipped.',
+        }),
+      ]),
+      dom.el(
+        'div',
+        { class: 'dash__summary' },
+        summary.map((entry) =>
+          dom.el('div', { class: 'dash__summary-item' }, [
+            dom.el('span', {
+              class:
+                'dash__summary-value' +
+                (entry.label === 'Overdue tasks' && entry.value > 0 ? ' is-alert' : ''),
+              text: String(entry.value),
+            }),
+            dom.el('span', { class: 'dash__summary-label', text: entry.label }),
+          ])
+        )
+      ),
+    ]);
+  }
+
+  /**
    * Stat tiles. Each is a button that navigates to the Projects list — the
    * numbers are a way in, not just a readout.
    */
@@ -277,16 +381,22 @@
   /** One "needs attention" row: a real button that deep-links into the project. */
   function attentionRow(row) {
     const classes = ['attention-row'];
-    if (row.kind === 'overdue') classes.push('attention-row--overdue');
+    if (row.overdue) classes.push('attention-row--overdue');
+
+    // A task row says what the task is and when it was due; the other kinds keep
+    // the wording they always had.
+    const label =
+      row.kind === 'task'
+        ? `${row.project.title}: task “${row.what}” was due ${whenText(row.days)}. ` +
+          "Open the project's workflow."
+        : `${row.project.title}: ${row.what} ${whenText(row.days)}. Open the project's workflow.`;
 
     return dom.el(
       'button',
       {
         class: classes.join(' '),
         type: 'button',
-        attrs: {
-          'aria-label': `${row.project.title}: ${row.what} ${whenText(row.days)}. Open the project's workflow.`,
-        },
+        attrs: { 'aria-label': label },
         on: {
           click: () =>
             StudioOS.router.navigate('projects', { projectId: row.project.id, tab: row.tab }),
@@ -298,33 +408,55 @@
           html: icons.get(row.icon, { size: 16 }),
           attrs: { 'aria-hidden': 'true' },
         }),
-        dom.el('span', { class: 'attention-row__body' }, [
-          dom.el('span', { class: 'attention-row__title', text: row.project.title }),
-          dom.el('span', { class: 'attention-row__what', text: row.what }),
-        ]),
+        dom.el(
+          'span',
+          { class: 'attention-row__body' },
+          [
+            dom.el('span', { class: 'attention-row__title', text: row.project.title }),
+            dom.el('span', { class: 'attention-row__what', text: row.what }),
+            row.detail
+              ? dom.el('span', { class: 'attention-row__detail', text: row.detail })
+              : null,
+          ].filter(Boolean)
+        ),
         dom.el('span', { class: 'attention-row__when', text: whenText(row.days) }),
       ]
     );
   }
 
-  function buildAttention(rows, hasProjects) {
+  /**
+   * @param {{rows:Array, total:number}} attention — from computeAttention
+   * @param {boolean} hasProjects
+   */
+  function buildAttention(attention, hasProjects) {
+    const rows = attention.rows;
     if (!rows.length) {
       return sectionCard('Needs attention', [
         C.EmptyState.create({
           icon: 'check',
           title: hasProjects ? 'Nothing needs you today' : 'Nothing scheduled yet',
           description: hasProjects
-            ? 'No shoots or deliveries are due in the next week. A good day to edit, or to ' +
-              'chase the inquiries sitting in Discovery.'
-            : 'Once your projects have shoot dates and delivery deadlines, whatever is ' +
-              'closest will appear here.',
+            ? 'No overdue tasks, and no shoots or deliveries due in the next week. A good ' +
+              'day to edit, or to chase the inquiries sitting in Discovery.'
+            : 'Once your projects have shoot dates, delivery deadlines or task due dates, ' +
+              'whatever is closest will appear here.',
           compact: true,
         }),
       ]);
     }
-    return sectionCard('Needs attention', [
-      dom.el('div', { class: 'attention-list' }, rows.map(attentionRow)),
-    ]);
+
+    const children = [dom.el('div', { class: 'attention-list' }, rows.map(attentionRow))];
+    // Overdue tasks can outnumber the list, so say when items are being held
+    // back rather than letting a shoot date vanish without explanation.
+    if (attention.total > rows.length) {
+      children.push(
+        dom.el('p', {
+          class: 'section-card__note',
+          text: `Showing the ${rows.length} most urgent of ${attention.total} items.`,
+        })
+      );
+    }
+    return sectionCard('Needs attention', children);
   }
 
   function buildPipeline(pipeline, hasActive) {
@@ -404,6 +536,11 @@
                   year: 'numeric',
                 })}`
               : 'No session or delivery date set';
+            // The shared derivation the project card already uses — one pass
+            // over this project's tasks, no second source of truth.
+            const progress = shared.progressOf(project, stages);
+            const progressText = `${progress.done} of ${progress.total} tasks`;
+            const updatedText = `Updated ${utils.formatAgo(project.updatedAt)}`;
 
             return dom.el(
               'li',
@@ -414,10 +551,12 @@
                   class: 'active-project-row',
                   type: 'button',
                   attrs: {
+                    // Everything the row shows, in the order it reads.
                     'aria-label':
                       `${project.title}, ${identity || 'no client details'}, ` +
                       `${shared.isSample(project) ? 'sample project, ' : ''}` +
-                      `${stage.name}, ${dateText}. Open project.`,
+                      `${stage.name}, ${progressText}, ${dateText}, ${updatedText}. ` +
+                      'Open project.',
                   },
                   on: {
                     click: () =>
@@ -435,21 +574,51 @@
                       text: identity || 'No client details',
                     }),
                   ]),
-                  // One grid cell holds both badges, so the row keeps its four
+                  // One grid cell holds every badge, so the row keeps its
                   // columns whether or not a Sample marker is present.
                   dom.el(
                     'span',
                     { class: 'active-project-row__badges' },
-                    [shared.sampleBadge(project), shared.stageBadge(project, stages)].filter(
-                      Boolean
-                    )
+                    [
+                      shared.sampleBadge(project),
+                      shared.stageBadge(project, stages),
+                      shared.statusBadge(project),
+                    ].filter(Boolean)
                   ),
-                  dom.el('span', {
-                    class:
-                      'active-project-row__date' +
-                      (next && next.label === 'Delivery overdue' ? ' is-overdue' : ''),
-                    text: dateText,
-                  }),
+                  // Presentational only: the accessible name above already
+                  // states the count, so this adds no second announcement.
+                  dom.el('span', { class: 'active-project-row__progress' }, [
+                    dom.el(
+                      'span',
+                      {
+                        class: 'active-project-row__meter',
+                        attrs: { 'aria-hidden': 'true' },
+                      },
+                      [
+                        dom.el('span', {
+                          class: 'active-project-row__fill',
+                          attrs: { style: `width:${progress.percent}%` },
+                        }),
+                      ]
+                    ),
+                    dom.el('span', {
+                      class: 'active-project-row__count',
+                      text: `${progress.done}/${progress.total}`,
+                      attrs: { 'aria-hidden': 'true' },
+                    }),
+                  ]),
+                  dom.el('span', { class: 'active-project-row__dates' }, [
+                    dom.el('span', {
+                      class:
+                        'active-project-row__date' +
+                        (next && next.label === 'Delivery overdue' ? ' is-overdue' : ''),
+                      text: dateText,
+                    }),
+                    dom.el('span', {
+                      class: 'active-project-row__updated',
+                      text: updatedText,
+                    }),
+                  ]),
                   dom.el('span', {
                     class: 'active-project-row__arrow',
                     html: icons.get('arrowRight', { size: 16 }),
@@ -678,7 +847,12 @@
     dom.clear(container);
 
     if (!projects.length) {
-      container.append(dom.el('div', { class: 'dash' }, [buildFirstRun(), buildQuickActions()]));
+      container.append(
+        dom.el('div', { class: 'dash dash--empty' }, [
+          dom.el('div', { class: 'dash__first-run' }, [buildFirstRun()]),
+          buildQuickActions(),
+        ])
+      );
       return;
     }
 
@@ -695,6 +869,7 @@
         'div',
         { class: 'dash' },
         [
+          buildHero(stats, attention),
           buildSampleNotice(split),
           buildStats(stats),
           dom.el('div', { class: 'dash__columns' }, [

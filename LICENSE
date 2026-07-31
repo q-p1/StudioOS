@@ -1,33 +1,365 @@
-StudioOS — Proprietary Software License (PLACEHOLDER)
+StudioOS — End User License Agreement
+Version 1.0 · Applies to StudioOS version 1.0.0 and all 1.x releases
 
-Copyright (c) 2026 StudioOS. All rights reserved.
+Copyright (c) 2026 [LICENSOR LEGAL NAME — TO BE COMPLETED BY LICENSOR].
+All rights reserved.
 
-This software, including its source code, design assets, and accompanying
-documentation (the "Software"), is proprietary and confidential. StudioOS is a
-commercial product distributed as a one-time purchase. It is not open-source
-software.
+IMPORTANT — READ CAREFULLY. This End User License Agreement ("Agreement") is a
+legal agreement between you, an individual ("You" or "Licensee"), and
+[LICENSOR LEGAL NAME — TO BE COMPLETED BY LICENSOR] ("Licensor"), for the
+StudioOS software, together with its accompanying documentation and any updates
+provided under this Agreement (collectively, the "Software").
 
-Pending the final, legally reviewed End-User License Agreement (EULA), the
-following interim terms apply to anyone in possession of the Software:
+BY INSTALLING, COPYING, OPENING, OR OTHERWISE USING THE SOFTWARE, YOU AGREE TO
+BE BOUND BY THE TERMS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT INSTALL OR
+USE THE SOFTWARE, AND YOU MAY REQUEST A REFUND IN ACCORDANCE WITH THE APPLICABLE
+TERMS OF SALE.
 
-  1. The Software is licensed, not sold, for personal use by the purchaser.
-  2. You may not redistribute, resell, sublicense, publish, or make the
-     Software publicly available, in whole or in part.
-  3. You may not remove or alter any copyright, trademark, or proprietary
-     notice contained in the Software.
-  4. The Software is provided "AS IS", without warranty of any kind, express or
-     implied, including but not limited to the warranties of merchantability,
-     fitness for a particular purpose, and noninfringement. In no event shall
-     the authors or copyright holders be liable for any claim, damages, or
-     other liability arising from, out of, or in connection with the Software
-     or its use.
+--------------------------------------------------------------------------------
+1. LICENSE GRANT
+--------------------------------------------------------------------------------
 
--------------------------------------------------------------------------------
-NOTE FOR THE TEAM (remove before distribution):
+1.1  Grant. Subject to Your compliance with this Agreement and Your payment of
+     the applicable fee, Licensor grants You a perpetual, non-exclusive,
+     non-transferable, non-sublicensable, worldwide license to install and use
+     the Software in accordance with this Agreement.
 
-This file is a PLACEHOLDER. The final personal-use license / EULA is an open
-item in the PRD (see docs/PRD.md — Open Question OQ-13) and must be drafted and
-approved by the founder/legal before release. Do NOT treat the text above as a
-final or enforceable license. A permissive open-source license (e.g. MIT) is
-deliberately NOT used, because StudioOS is a commercial product.
--------------------------------------------------------------------------------
+1.2  Licensed per user. The Software is licensed to a single named individual
+     user. Each additional individual who uses the Software requires a separate
+     license.
+
+1.3  Perpetual for the licensed version. The license granted for the version You
+     purchased does not expire, and continues for so long as You comply with
+     this Agreement. Because the Software operates entirely on Your own device
+     and contains no license-enforcement, activation, or digital rights
+     management mechanism, Your continued use does not depend on any check-in
+     with Licensor.
+
+1.4  Licensed, not sold. The Software is licensed to You, not sold. This
+     Agreement conveys no ownership interest in the Software.
+
+--------------------------------------------------------------------------------
+2. PERMITTED USE
+--------------------------------------------------------------------------------
+
+2.1  Commercial use. You may use the Software for commercial purposes, including
+     in the operation of Your photography business or studio, and in the course
+     of paid client work.
+
+2.2  Scope of use. You may use the Software to manage Your own projects, client
+     records, workflow content and related information.
+
+2.3  Your data. All data You enter into the Software remains Yours. Licensor
+     claims no ownership of, and acquires no rights in, Your data. Section 12
+     (Ownership and Intellectual Property) applies to the Software itself, not to
+     Your content.
+
+--------------------------------------------------------------------------------
+3. INSTALLATION RIGHTS
+--------------------------------------------------------------------------------
+
+3.1  Device allowance. You may install and use the Software on up to three (3)
+     devices that You personally own or that are assigned to You for Your
+     exclusive use.
+
+3.2  Concurrent use. The three-device allowance is provided for Your own
+     convenience across Your own devices. It does not permit use by more than one
+     individual.
+
+3.3  Independent installations. The Software stores its data locally in the
+     browser on each device. Installations do not synchronize with one another,
+     and each installation holds a separate workspace.
+
+3.4  Reinstallation. You may reinstall the Software, including after replacing a
+     device or reinstalling an operating system, provided the total number of
+     devices in active use does not exceed the allowance in Section 3.1.
+
+--------------------------------------------------------------------------------
+4. BACKUP AND ARCHIVAL RIGHTS
+--------------------------------------------------------------------------------
+
+4.1  Archival copies. You may make a reasonable number of copies of the Software
+     for backup and archival purposes.
+
+4.2  Your data backups. The Software provides an export function that produces a
+     data file containing Your workspace. You may create, retain, store and
+     restore an unlimited number of such backups, without restriction as to
+     location or medium.
+
+4.3  Your responsibility. The Software stores Your workspace in Your browser's
+     local storage. That storage may be erased by actions outside Licensor's
+     control, including clearing browsing data, changing browsers, moving the
+     Software folder, or replacing a device. YOU ARE SOLELY RESPONSIBLE FOR
+     MAINTAINING BACKUPS OF YOUR DATA. Licensor holds no copy of Your data and
+     cannot recover it for You.
+
+--------------------------------------------------------------------------------
+5. RESTRICTIONS
+--------------------------------------------------------------------------------
+
+You may not, and may not permit any third party to:
+
+5.1  distribute, publish, upload, share, transmit, lend, rent, lease, or
+     otherwise make the Software available to any third party;
+
+5.2  sell, resell, sublicense, assign, or transfer the Software or this
+     Agreement, whether for consideration or otherwise;
+
+5.3  use the Software on more devices, or by more individuals, than this
+     Agreement permits;
+
+5.4  remove, obscure, or alter any copyright, trademark, proprietary, or other
+     notice contained in or displayed by the Software;
+
+5.5  use the Software to develop a competing product, or to create a derivative
+     work for distribution to any third party;
+
+5.6  use the Software in violation of applicable law, or to store or process
+     information You are not lawfully entitled to hold; or
+
+5.7  reverse engineer, decompile, or disassemble the Software, except and only to
+     the extent that such activity is expressly permitted by applicable law
+     notwithstanding this limitation, and then only after You have given Licensor
+     reasonable prior notice and an opportunity to provide the information
+     sought.
+
+For clarity in respect of Section 5.7: the Software is distributed as
+human-readable source files. Nothing in this Agreement prevents You from reading
+those files, nor from modifying Your own installation for Your own use. What is
+prohibited is distributing the Software or any modified version of it, and
+exercising any right reserved in Sections 5.1, 5.2 and 5.5.
+
+--------------------------------------------------------------------------------
+6. UPDATES
+--------------------------------------------------------------------------------
+
+6.1  Included updates. Your purchase includes all updates released within the 1.x
+     version series, at no additional charge.
+
+6.2  Major versions. Updates to a subsequent major version (for example 2.0) are
+     not included and may require a separate purchase.
+
+6.3  No automatic updates. The Software contains no automatic update mechanism
+     and makes no network requests. Updates are obtained by downloading a new
+     copy through the channel by which You purchased the Software.
+
+6.4  No obligation to update. Licensor is under no obligation to release any
+     particular update, or any update at all. Nothing in this Section shall be
+     construed as a commitment to future functionality.
+
+6.5  Terms applicable to updates. Updates provided under Section 6.1 are governed
+     by this Agreement unless accompanied by their own separate terms, in which
+     case those terms govern that update.
+
+--------------------------------------------------------------------------------
+7. SUPPORT
+--------------------------------------------------------------------------------
+
+7.1  Support channel. Licensor provides support by electronic mail at
+     [SUPPORT EMAIL ADDRESS — TO BE COMPLETED BY LICENSOR].
+
+7.2  Scope. Support is provided on a commercially reasonable, best-efforts basis
+     and covers installation assistance, defect reports, and questions about
+     documented functionality. The scope, and what falls outside it, is described
+     in the accompanying support policy.
+
+7.3  No service level. No response time, resolution time, or availability
+     commitment is made or implied.
+
+--------------------------------------------------------------------------------
+8. PRIVACY AND DATA HANDLING
+--------------------------------------------------------------------------------
+
+8.1  Local operation. The Software runs entirely on Your device. It contains no
+     analytics, no telemetry, no user accounts, no license-enforcement check and
+     no digital rights management, and it makes no network requests in the course
+     of its operation.
+
+8.2  No collection by the Software. Licensor does not receive, collect, or have
+     access to any data You enter into the Software.
+
+8.3  Separate policies. Purchasing the Software may involve a payment provider, a
+     distribution platform, or a website operated by or on behalf of Licensor,
+     each of which may collect information under its own privacy policy. Those
+     policies are separate from, and not governed by, this Agreement. The
+     accompanying privacy policy describes this in further detail.
+
+--------------------------------------------------------------------------------
+9. TERM AND TERMINATION
+--------------------------------------------------------------------------------
+
+9.1  Term. This Agreement takes effect when You first install or use the Software
+     and continues until terminated in accordance with this Section.
+
+9.2  Termination by You. You may terminate this Agreement at any time by ceasing
+     all use of the Software and deleting all copies in Your possession or
+     control.
+
+9.3  Termination for breach. This Agreement terminates automatically, without
+     notice, if You materially breach any of its terms, and in particular any
+     restriction in Section 5.
+
+9.4  Effect of termination. Upon termination You must cease all use of the
+     Software and delete all copies in Your possession or control. Termination
+     does not entitle You to any refund except as required by applicable law or
+     as provided in the applicable terms of sale.
+
+9.5  Your data survives. Termination of this Agreement does not affect Your
+     ownership of Your own data. You may export Your data before deleting the
+     Software, and any exported file remains Yours.
+
+9.6  Survival. Sections 4.3, 5, 10, 11, 12, 13 and 14 survive termination.
+
+--------------------------------------------------------------------------------
+10. DISCLAIMER OF WARRANTIES
+--------------------------------------------------------------------------------
+
+10.1 TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE IS PROVIDED
+     "AS IS" AND "AS AVAILABLE", WITHOUT WARRANTY OF ANY KIND, WHETHER EXPRESS,
+     IMPLIED, STATUTORY OR OTHERWISE. LICENSOR SPECIFICALLY DISCLAIMS ALL IMPLIED
+     WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND
+     NON-INFRINGEMENT.
+
+10.2 LICENSOR DOES NOT WARRANT THAT THE SOFTWARE WILL BE UNINTERRUPTED OR
+     ERROR-FREE, THAT DEFECTS WILL BE CORRECTED, OR THAT THE SOFTWARE WILL MEET
+     YOUR REQUIREMENTS OR OPERATE WITH ANY PARTICULAR BROWSER, DEVICE, OR
+     OPERATING SYSTEM CONFIGURATION.
+
+10.3 LICENSOR DOES NOT WARRANT AGAINST LOSS OF DATA. THE SOFTWARE STORES DATA IN
+     BROWSER STORAGE ON YOUR DEVICE, WHICH MAY BE CLEARED BY YOU, BY YOUR
+     BROWSER, OR BY YOUR OPERATING SYSTEM.
+
+10.4 CONSUMER RIGHTS. Some jurisdictions do not allow the exclusion of implied
+     warranties or the limitation of statutory consumer rights. To the extent any
+     such right applies to You and cannot lawfully be excluded, this Section
+     applies only to the maximum extent permitted, and nothing in this Agreement
+     limits or excludes rights that cannot lawfully be limited or excluded.
+
+--------------------------------------------------------------------------------
+11. LIMITATION OF LIABILITY
+--------------------------------------------------------------------------------
+
+11.1 TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL
+     LICENSOR BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL,
+     EXEMPLARY OR PUNITIVE DAMAGES, OR FOR ANY LOSS OF PROFITS, REVENUE,
+     BUSINESS, GOODWILL, CLIENTS, OR DATA, ARISING OUT OF OR RELATING TO THE
+     SOFTWARE OR THIS AGREEMENT, HOWEVER CAUSED AND UNDER ANY THEORY OF
+     LIABILITY, EVEN IF LICENSOR HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH
+     DAMAGES.
+
+11.2 TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, LICENSOR'S TOTAL
+     AGGREGATE LIABILITY ARISING OUT OF OR RELATING TO THE SOFTWARE OR THIS
+     AGREEMENT SHALL NOT EXCEED THE AMOUNT YOU ACTUALLY PAID FOR THE SOFTWARE.
+
+11.3 EXCLUSIONS. Nothing in this Agreement excludes or limits Licensor's
+     liability for death or personal injury caused by negligence, for fraud or
+     fraudulent misrepresentation, or for any other liability that cannot
+     lawfully be excluded or limited.
+
+11.4 CONSUMER RIGHTS. Some jurisdictions do not allow the exclusion or limitation
+     of incidental or consequential damages, or limit the extent to which
+     liability may be restricted in consumer contracts. To the extent such a law
+     applies to You, the limitations in this Section apply only to the maximum
+     extent that law permits, and Your statutory rights are unaffected.
+
+11.5 ALLOCATION OF RISK. You acknowledge that the fee charged for the Software
+     reflects the allocation of risk set out in Sections 10 and 11, and that
+     Licensor would not provide the Software on these commercial terms without
+     that allocation.
+
+--------------------------------------------------------------------------------
+12. OWNERSHIP AND INTELLECTUAL PROPERTY
+--------------------------------------------------------------------------------
+
+12.1 Ownership. The Software is owned by Licensor and is protected by copyright
+     and other intellectual property laws and international treaties. Licensor
+     retains all right, title and interest in and to the Software, including all
+     source code, object code, designs, user interface elements, structure,
+     documentation, and all modifications, enhancements and derivative works
+     thereof.
+
+12.2 Reservation of rights. All rights not expressly granted in this Agreement
+     are reserved by Licensor. No license is granted by implication, estoppel, or
+     otherwise.
+
+12.3 Trademarks. "StudioOS" and any associated logos are trademarks of Licensor.
+     This Agreement grants You no right to use them, except to identify the
+     Software as permitted by applicable law.
+
+12.4 Feedback. If You provide Licensor with suggestions, ideas, or other feedback
+     concerning the Software, Licensor may use that feedback without restriction
+     and without obligation to You. This Section grants Licensor no rights in
+     Your data.
+
+12.5 Availability of source. The Software is distributed in human-readable form
+     as a matter of its technical design. That fact does not make the Software
+     open-source software, does not place it in the public domain, and does not
+     grant any right beyond those expressly stated in this Agreement.
+
+--------------------------------------------------------------------------------
+13. GOVERNING LAW AND DISPUTE RESOLUTION
+--------------------------------------------------------------------------------
+
+13.1 Governing law. This Agreement is governed by the laws of
+     [GOVERNING JURISDICTION — TO BE COMPLETED BY LICENSOR], without regard to
+     its conflict-of-law provisions.
+
+13.2 Venue. The courts located in
+     [VENUE / COMPETENT COURTS — TO BE COMPLETED BY LICENSOR] shall have
+     exclusive jurisdiction over any dispute arising out of or relating to this
+     Agreement.
+
+13.3 Mandatory consumer protections. If You are a consumer, nothing in this
+     Section deprives You of the protection of the mandatory provisions of the
+     law of the country in which You are habitually resident, and You may be
+     entitled to bring proceedings in the courts of that country.
+
+13.4 United Nations Convention. The United Nations Convention on Contracts for
+     the International Sale of Goods does not apply to this Agreement.
+
+--------------------------------------------------------------------------------
+14. GENERAL
+--------------------------------------------------------------------------------
+
+14.1 Entire agreement. This Agreement, together with the applicable terms of
+     sale, constitutes the entire agreement between You and Licensor concerning
+     the Software, and supersedes all prior or contemporaneous communications and
+     proposals concerning it.
+
+14.2 Severability. If any provision of this Agreement is held unenforceable, that
+     provision shall be modified to the minimum extent necessary to make it
+     enforceable, and the remaining provisions shall remain in full force.
+
+14.3 No waiver. A failure to enforce any provision of this Agreement is not a
+     waiver of the right to enforce it later.
+
+14.4 Assignment. You may not assign or transfer this Agreement or any rights
+     under it. Licensor may assign this Agreement in connection with a merger,
+     acquisition, or sale of substantially all of its assets.
+
+14.5 Amendment. Licensor may issue different terms with a future version of the
+     Software. Those terms apply only to that version. The terms under which You
+     licensed Your copy continue to govern that copy.
+
+14.6 Export. You agree to comply with all applicable export and re-export control
+     laws and regulations in Your use of the Software.
+
+14.7 Headings. Section headings are for convenience only and do not affect
+     interpretation.
+
+--------------------------------------------------------------------------------
+15. CONTACT
+--------------------------------------------------------------------------------
+
+Licensor:        [LICENSOR LEGAL NAME — TO BE COMPLETED BY LICENSOR]
+Address:         [REGISTERED ADDRESS — TO BE COMPLETED BY LICENSOR]
+Support:         [SUPPORT EMAIL ADDRESS — TO BE COMPLETED BY LICENSOR]
+Legal enquiries: [LEGAL CONTACT EMAIL — TO BE COMPLETED BY LICENSOR]
+Website:         [PRODUCT WEBSITE — TO BE COMPLETED BY LICENSOR]
+
+--------------------------------------------------------------------------------
+
+StudioOS is proprietary commercial software. It is not open-source software.
+
+Copyright (c) 2026 [LICENSOR LEGAL NAME — TO BE COMPLETED BY LICENSOR].
+All rights reserved.

@@ -11,6 +11,17 @@ It is a local productivity app organized around one guided workflow:
 
 It is **not** a CRM, **not** a SaaS, and **not** connected to any AI service.
 
+```
+Download the folder  →  open index.html  →  that's it.
+```
+
+**Contents:** [Overview](#project-overview) · [Screenshots](#screenshots) ·
+[Key features](#key-features) · [Installation](#installation) ·
+[Architecture](#architecture) · [Browser support](#browser-support) ·
+[Accessibility](#accessibility) · [Testing](#testing) ·
+[Limitations](#limitations) · [Troubleshooting](#troubleshooting) ·
+[Contributing](#contributing) · [License](#license)
+
 ---
 
 ## Project overview
@@ -19,13 +30,12 @@ StudioOS is intended as a commercial product, delivered as a self-contained
 folder. Everything the app needs ships inside that folder; there are no external
 dependencies, no accounts, and no network calls at runtime.
 
-**Licence status.** The final licence terms are **not settled**. `LICENSE` is an
-explicit placeholder carrying interim terms pending the End-User License
-Agreement, which is still an open item (PRD OQ-13). This build therefore does
-**not** ship with a final commercial licence, and nothing in the repository or in
-the app's Settings → About should be read as one. None of that wording has been
-legally reviewed; it describes how the app behaves, and is not legal advice. The
-licence shipped with the released version is the one that will apply.
+**Licence.** StudioOS is proprietary commercial software sold as a one-time
+purchase. It is licensed per individual user, may be installed on up to three of
+your own devices, and may be used commercially. Redistribution and resale are
+prohibited. The full terms are in [`LICENSE`](LICENSE); see also
+[Terms of Sale](docs/TERMS-OF-SALE.md), [Privacy](docs/PRIVACY.md) and
+[Support](docs/SUPPORT.md).
 
 ### Privacy and data handling
 
@@ -56,10 +66,79 @@ eight-stage Workflow engine, the Pipeline and Prompt Library, Resources, and
 Settings with working backup, restore and reset. Routing, theming, the command
 palette and the keyboard map are complete.
 
-### Running it
+## Screenshots
+
+Captured at 1440 × 900 in the light theme, using the sample workspace StudioOS
+ships with. No real client information appears in any of them.
+
+| | |
+|---|---|
+| ![StudioOS Dashboard](assets/images/screenshot-dashboard.png)<br>**Dashboard** — what is due, what has slipped, and where every job sits in the pipeline. | ![StudioOS Projects](assets/images/screenshot-projects.png)<br>**Projects** — every booking, with search, filters and sorting. |
+| ![StudioOS project workflow](assets/images/screenshot-workflow.png)<br>**Workflow** — the eight-stage engine: current stage, checklist, notes, and one clear next action. | ![StudioOS Prompt Library](assets/images/screenshot-prompts.png)<br>**Prompt Library** — reusable client messages with placeholders filled in as you copy. |
+| ![StudioOS Resources](assets/images/screenshot-resources.png)<br>**Resources** — a shared reference library you can link to any project. | ![StudioOS Settings](assets/images/screenshot-settings.png)<br>**Settings** — studio profile, appearance, preferences, and data management. |
+
+## Key features
+
+- **One guided pipeline.** Eight stages from enquiry to follow-up, with per-stage
+  task checklists and notes, and one explicit next action always on screen.
+- **Dashboard** summarising open work, what needs attention, and recent projects.
+- **Projects** list with search, scope/stage/type filters and sorting, plus a
+  five-tab workspace per project (Overview, Workflow, Templates, Resources,
+  Notes).
+- **Prompt Library** of reusable client messages, contextual to the current
+  stage, with token substitution.
+- **Shared resource library**, linkable to individual projects.
+- **Backup and restore** — export your whole workspace to a JSON file and import
+  it on another machine or browser.
+- **Command palette** (`Cmd`/`Ctrl`+`K`) and a full keyboard map behind `?`.
+- **Light, dark and follow-system themes**, applied before the first paint.
+- **Autosave everywhere**, with an explicit save indicator and a visible warning
+  when a write fails — never a silent loss.
+- **Works with no internet, ever.** Zero network requests, verified by
+  measurement in three browser engines.
+
+## Installation
 
 Open `index.html` in a browser. That is the whole procedure — there is no build
 step, no install, no server, and no configuration. The folder is the product.
+
+```sh
+git clone https://github.com/q-p1/StudioOS.git
+cd StudioOS
+# then open index.html in your browser
+xdg-open index.html      # Linux
+open index.html          # macOS
+start index.html         # Windows
+```
+
+Or download the release ZIP, **extract it fully**, and double-click
+`index.html`.
+
+**Two things worth knowing before you choose a location:**
+
+1. **Pick a permanent home for the folder.** Your workspace is stored by your
+   browser against the exact path you opened the app from, so moving or renaming
+   the folder presents an empty workspace. (Your data is not deleted — import a
+   backup to restore it at the new location.)
+2. **Don't run it from a temporary folder** — Downloads, a ZIP preview, or a USB
+   stick you will unplug.
+
+Per-operating-system detail, including Safari's local-file setting and
+Snap/Flatpak sandboxing on Linux, is in **[docs/INSTALL.md](docs/INSTALL.md)**.
+
+### Supported operating systems
+
+StudioOS is a folder of static files with no platform-specific code, so it runs
+wherever a supported browser runs:
+
+| OS | Status |
+|---|---|
+| **Windows** 10 / 11 | Supported |
+| **macOS** (Intel and Apple Silicon) | Supported — Safari needs one setting changed; see `docs/INSTALL.md` |
+| **Linux** (any desktop distribution) | Supported — validation was run here |
+
+There is nothing to install, no runtime to provide, and no architecture-specific
+build. Node.js is needed only to run the *test suite*, never to use the app.
 
 ## Architecture
 
@@ -69,8 +148,11 @@ step, no install, no server, and no configuration. The folder is the product.
 StudioOS/
 ├── index.html              # The app: root container + ordered script/style tags
 ├── README.md               # This file
-├── LICENSE                 # Placeholder interim terms — NOT the final licence
-│                           #   (the EULA is an open item, PRD OQ-13)
+├── CHANGELOG.md            # What is in this release
+├── RELEASE.md              # Release notes, testing summary, package contents
+├── CONTRIBUTING.md         # Conventions, branching, commits, review, release
+├── SECURITY.md             # Local-only architecture, reporting, storage notes
+├── LICENSE                 # End User License Agreement (proprietary, commercial)
 ├── .gitignore
 │
 ├── assets/
@@ -124,10 +206,43 @@ StudioOS/
 ├── data/
 │   └── seed-data.js        # demo workspace (embedded as JS, never fetched)
 │
-└── docs/                   # Frozen product documentation (do not edit here)
-    ├── PRD.md              #   what the product is (source of truth)
-    └── UX-Spec.md          #   how it is designed/built
+├── tests/                  # Release-critical suites (not needed at runtime)
+│   ├── README.md           #   how to run them and read a failure
+│   ├── run-release-audit.js#   the gate: all five tracked suites, one verdict
+│   ├── helpers.js          #   shared harness (env resolution, recorder, pages)
+│   ├── boot-and-routes.test.js
+│   ├── persistence.test.js
+│   ├── backup-and-recovery.test.js
+│   ├── accessibility.test.js
+│   ├── responsive-390.test.js
+│   └── cross-browser-smoke.test.js
+│
+├── qa/                     # QA records and the customer testing kit
+│   ├── browser-test-matrix.md
+│   ├── customer-test-script.md
+│   └── customer-feedback-form.md
+│
+├── marketplace/            # Store listing copy (not part of the shipped app)
+│   ├── PRODUCT_DESCRIPTION.md
+│   ├── SHORT_DESCRIPTION.md
+│   ├── FEATURE_LIST.md
+│   ├── RELEASE_CHECKLIST.md
+│   └── VERSION.txt
+│
+└── docs/
+    ├── INSTALL.md          #   per-OS installation detail
+    ├── PRIVACY.md          #   privacy policy
+    ├── TERMS-OF-SALE.md    #   purchase terms
+    ├── SUPPORT.md          #   support and update policy
+    ├── THIRD-PARTY-NOTICES.md  # none required — no third-party code
+    ├── RELEASE-ARCHIVE.md  #   what ships in the release archive, and what does not
+    ├── BRANDING.md         #   icon review and the export sizes still required
+    ├── PRD.md              #   frozen: what the product is (source of truth)
+    └── UX-Spec.md          #   frozen: how it is designed/built
 ```
+
+`docs/PRD.md` and `docs/UX-Spec.md` are **frozen** product documentation and are
+not modified by implementation work. `docs/INSTALL.md` is maintained.
 
 ### Module pattern (why not ES modules)
 
@@ -244,11 +359,122 @@ table, so the documentation cannot drift from the behaviour.
 
 ## Browser support
 
-Targets the current versions of **Chrome, Edge, Firefox, and Safari** (desktop),
-per the PRD baseline (the exact minimum versions are an open item, PRD OQ-7).
-The layout is built for **desktop and tablet (≥ 768px)**; phone width is
-best-effort. Requires JavaScript (a `<noscript>` fallback message is shown when
-it is disabled).
+Targets the current versions of **Chrome, Edge, Firefox and Safari** (desktop).
+Exact minimum versions are not pinned (an open item, PRD OQ-7).
+
+Validated by actually launching each engine and running the app from `file://`:
+
+| Browser | Engine | Version validated | Status |
+|---|---|---|---|
+| Chromium | Blink | 141.0.7390.37 | **Validated** |
+| Firefox | Gecko | 142.0.1 | **Validated** |
+| WebKit | WebKit | 26.0 | **Validated** |
+| Microsoft Edge | Blink | — | Expected to work; **not run directly** |
+| Google Chrome (branded) | Blink | — | Expected to work; **not run directly** |
+| Apple Safari | WebKit | — | Expected to work; **not run directly** |
+
+Edge and branded Chrome share the Blink engine with the validated Chromium
+build, and Safari is built on WebKit — but sharing an engine is evidence, not a
+test result, and no coverage is claimed for browsers that were not run. The full
+capability matrix is in [`qa/browser-test-matrix.md`](qa/browser-test-matrix.md).
+
+**Screen sizes.** Validated at 1440, 1024, 768 and 390 px wide, in light and
+dark, with both fine and coarse pointers — 288 of 288 route-checks pass. The
+layout is designed for desktop and tablet and reflows to phone width; touch
+targets meet 44 × 44 under a coarse pointer. Touch was validated by emulating the
+`pointer: coarse` media feature, **not on physical devices**.
+
+Requires JavaScript (a `<noscript>` fallback message is shown when it is
+disabled).
+
+## Accessibility
+
+Accessibility is verified by the test suite, not asserted. 49 of the 113 tracked
+assertions cover it, and they run on all three engines.
+
+- **WCAG 2.1 AA contrast (4.5:1)** in both light and dark, measured per rendered
+  node against the background actually composited behind it.
+- **One `h1` per screen, no skipped heading levels.** Card titles take the level
+  their context requires.
+- **Every control and field has an accessible name**; no nested interactive
+  elements.
+- **Visible `:focus-visible` ring** — 2 px — on everything focusable.
+- **Focus is trapped** inside modals and the command palette, and **returned** to
+  the control that opened them.
+- **44 × 44 minimum touch targets** in both axes under a coarse pointer.
+- **`prefers-reduced-motion` honoured** globally.
+- **Fully keyboard operable** — see the keyboard section above, or press `?`.
+
+**Not yet done:** no screen-reader pass. Validation is structural and
+keyboard-based; it has not been driven with NVDA, JAWS or VoiceOver.
+
+## Testing
+
+The suites drive the real `index.html` over `file://` — the same way StudioOS
+ships. They are plain Node scripts: no framework, no `package.json`, no
+dependency added to the repository.
+
+```sh
+node tests/run-release-audit.js                    # the gate: 113 assertions
+node tests/cross-browser-smoke.test.js firefox     # one engine
+TEST_BROWSER=webkit node tests/run-release-audit.js
+```
+
+| Suite | Assertions |
+|---|---|
+| Boot and routing | 25 |
+| Persistence and editor flush | 13 |
+| Backup, recovery and multi-tab | 12 |
+| Accessibility | 49 |
+| Responsive at 390 px | 14 |
+| **Tracked total** | **113** |
+| Cross-browser smoke (per engine) | 41 |
+
+All 113 pass on Chromium, Firefox and WebKit individually, as do 41/41 of the
+cross-browser smoke assertions on each.
+
+**Exit codes:** `0` passed · `1` a real failure · `2` **SKIPPED** — the browser
+or Playwright was unavailable. A skip is never a pass.
+
+Requires Node.js and Playwright, both resolved from your environment. Full
+detail — environment variables, engine selection, how to read a failure, and
+which harnesses are deliberately *not* tracked — is in
+**[tests/README.md](tests/README.md)**.
+
+## Limitations
+
+Stated plainly, because most of these are design decisions rather than gaps:
+
+- **Browser storage is the only live copy of your work.** It does not survive
+  clearing site data, and it does not travel with the folder. **Export backups.**
+  This is the single most important thing to understand about StudioOS.
+- **Moving or renaming the folder shows an empty workspace**, because storage is
+  keyed to the path the app was opened from. Export first, import after.
+- **No multi-user, sync, sharing or collaboration.** One person, one browser, one
+  machine — by design.
+- **No encryption.** Browser storage and exported backups are plain, unencrypted
+  JSON. See [`SECURITY.md`](SECURITY.md).
+- **No cloud, no account, no server.** Also by design.
+- **Edge, branded Chrome and Apple Safari were not run directly**; their engines
+  were.
+- **No physical device testing** and **no screen-reader pass**.
+- **Minimum browser versions are not pinned.**
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Page is unstyled — plain text, no sidebar | Opened from inside a ZIP preview, or Safari's local-file restriction | Extract the archive fully. On Safari: **Settings → Advanced → Show features for web developers**, then **Develop → Developer Settings → Disable local file restrictions** |
+| Blank white page | JavaScript disabled for local files | Enable it; StudioOS shows a `<noscript>` notice when it can |
+| My projects vanished | The folder moved or was renamed, or you opened a different browser | Import your latest backup; keep the folder in one place |
+| Different data in a different browser | Storage is per-browser **and** per-path | Export from one, import into the other |
+| "Not saved" notice appears | Storage refused the write — private/incognito mode, or the quota is full | Use a normal window, or free space; nothing was silently lost, and the app will retry |
+| Changes don't survive a refresh | Private/incognito mode discards storage on close | Use a normal window |
+| Icons missing, layout broken | Some files did not extract | Re-extract the whole archive; every file in `css/` and `js/` is required |
+| A test run says SKIPPED | Playwright or the browser build was not found | See [tests/README.md](tests/README.md) — a skip means nothing ran |
+
+If none of that fits, open an issue with your browser and version, operating
+system, screen size, the route (`#/…`), what you expected and what happened.
 
 ## Development philosophy
 
@@ -265,8 +491,9 @@ it is disabled).
 
 ## Offline requirements
 
-- Runs from `file://` with **zero** network access. Verified by inspecting that
-  no request leaves the page.
+- Runs from `file://` with **zero** network access. Verified by *measuring*
+  every request the page makes, in Chromium, Firefox and WebKit: external
+  request count is 0 in all three, asserted by the test suite on every run.
 - All assets (icons, any fonts, seed data) are bundled locally.
 - Persistence uses browser storage on the user's device; portability is via
   manual JSON **export/import** (browser storage is path-scoped, so exports are
@@ -274,16 +501,14 @@ it is disabled).
 
 ## Distribution
 
-The shipped artifact is this folder, zipped. To package a release:
+The shipped artifact is this folder, zipped. The full packaging procedure and the
+package-contents breakdown live in **[RELEASE.md](RELEASE.md)**; in short:
+confirm `js/config.js` has `debug: false` and the intended `version`, run the
+release audit, decide whether `docs/`, `tests/` and `qa/` ship, replace the
+then verify by extracting the zip elsewhere and opening `index.html`.
 
-1. Confirm `js/config.js` has `debug: false` and the intended `version`.
-2. Include everything except `.git/`, `.gitignore`, and `docs/` if the internal
-   specifications are not for customers.
-3. Verify by extracting elsewhere and opening `index.html` — no build, no server.
-
-`docs/` holds the internal PRD and UX specification. `?components` opens a
-developer-only component gallery; it is inert without that query parameter and
-harmless to ship.
+`?components` opens a developer-only component gallery; it is inert without that
+query parameter and harmless to ship.
 
 Data lives in the browser's storage for the path the app is opened from, so it
 does **not** travel with the folder. Backups (Settings → Data management) are the
@@ -309,11 +534,93 @@ introduced along the way.
 
 ## Documentation
 
-- **[Product Requirements Document (PRD)](docs/PRD.md)** — the frozen, authoritative
-  specification of *what* the v1.0 product is (scope source of truth).
-- **[UX & Implementation Specification](docs/UX-Spec.md)** — the design-to-engineering
-  handoff describing *how* it is built: sitemap, every screen, component library,
-  design system, user flows, local-storage architecture, and UX rules.
+**For everyone**
 
-> The `docs/` directory is frozen product documentation and is not modified by
-> implementation phases.
+- **[docs/INSTALL.md](docs/INSTALL.md)** — installation on Windows, macOS and
+  Linux, including Safari's local-file setting and Snap/Flatpak sandboxing.
+- **[docs/RELEASE-ARCHIVE.md](docs/RELEASE-ARCHIVE.md)** — exactly what ships in
+  the release archive, what is excluded, and how to verify a built one.
+- **[RELEASE.md](RELEASE.md)** — release notes, supported browsers, testing
+  summary, backup guidance, known limitations, package contents.
+- **[CHANGELOG.md](CHANGELOG.md)** — what changed in this release.
+- **[SECURITY.md](SECURITY.md)** — local-only architecture, storage
+  considerations, and how to report a vulnerability.
+
+**Commercial and legal**
+
+- **[LICENSE](LICENSE)** — End User License Agreement.
+- **[docs/TERMS-OF-SALE.md](docs/TERMS-OF-SALE.md)** — purchase terms, delivery,
+  pricing, taxes, refunds.
+- **[docs/PRIVACY.md](docs/PRIVACY.md)** — privacy policy.
+- **[docs/SUPPORT.md](docs/SUPPORT.md)** — support policy and update policy.
+- **[docs/THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)** — third-party
+  notices (there are none).
+
+**For developers**
+
+- **[CONTRIBUTING.md](CONTRIBUTING.md)** — conventions, branching, commit style,
+  testing expectations, review expectations, release process.
+- **[tests/README.md](tests/README.md)** — the test architecture: what is tracked,
+  what is deliberately throwaway, and how to run and read it.
+- **[js/components/README.md](js/components/README.md)** and
+  **[js/modules/README.md](js/modules/README.md)** — layer-local guides.
+
+**Frozen product specifications** — not modified by implementation work
+
+- **[Product Requirements Document (PRD)](docs/PRD.md)** — the authoritative
+  specification of *what* the v1.0 product is (scope source of truth).
+- **[UX & Implementation Specification](docs/UX-Spec.md)** — the
+  design-to-engineering handoff describing *how* it is built: sitemap, every
+  screen, component library, design system, user flows, local-storage
+  architecture, and UX rules.
+
+**QA records**
+
+- **[qa/browser-test-matrix.md](qa/browser-test-matrix.md)** — every engine
+  actually exercised, and the results.
+- **[qa/customer-test-script.md](qa/customer-test-script.md)** and
+  **[qa/customer-feedback-form.md](qa/customer-feedback-form.md)** — the
+  facilitated customer testing kit.
+
+**Launch preparation** — for the seller, not shipped to customers
+
+- **[marketplace/](marketplace/)** — product description, short description,
+  feature list, release checklist and version stamp.
+- **[docs/BRANDING.md](docs/BRANDING.md)** — icon review and the export sizes
+  still required before launch.
+
+
+## Contributing
+
+See **[CONTRIBUTING.md](CONTRIBUTING.md)** for coding conventions, the branching
+model, commit style, testing expectations and the release process.
+
+The one rule everything else follows from: **StudioOS must run by opening
+`index.html` from the filesystem.** No build step, no dependency, no ES modules,
+no network requests. Any change that breaks that is wrong regardless of its
+merits.
+
+## License
+
+StudioOS is **proprietary commercial software**. It is not open-source software.
+
+- **One-time purchase**, no subscription.
+- **Licensed per individual user**; installable on **up to three** devices you
+  personally own.
+- **Commercial use permitted**, including paid client work.
+- **Free updates within the 1.x series**; major versions may require a new
+  purchase.
+- **Redistribution, resale and sublicensing are prohibited.**
+- Reverse engineering is prohibited except where applicable law permits it.
+
+Full terms: [`LICENSE`](LICENSE) — the End User License Agreement.
+
+The commercial documents that accompany it:
+
+| | |
+|---|---|
+| [`LICENSE`](LICENSE) | End User License Agreement — what you may do with the software |
+| [`docs/TERMS-OF-SALE.md`](docs/TERMS-OF-SALE.md) | Purchase, delivery, pricing, taxes, refunds |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | What the software does and does not collect — it collects nothing |
+| [`docs/SUPPORT.md`](docs/SUPPORT.md) | Support scope, bug reports, update policy, supported versions |
+| [`docs/THIRD-PARTY-NOTICES.md`](docs/THIRD-PARTY-NOTICES.md) | StudioOS contains no third-party code |

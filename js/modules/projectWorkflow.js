@@ -131,6 +131,9 @@
       label: `${stage.name}: stage task progress`,
     });
     const stageText = dom.el('span', { class: 'workflow__progress-text' });
+    /* The compact done/total for the stage-card head. Same numbers as the meter
+       and the text beside it — nothing here is derived a second way. */
+    const stageCount = dom.el('span', { class: 'stage-card__count' });
 
     const actionHint = dom.el('p', { class: 'workflow__hint' });
 
@@ -138,6 +141,8 @@
       const progress = shared.progressOf(record, stages);
       const inStage = progress.byStage[stage.key] || { total: 0, done: 0, percent: 0 };
       const remaining = inStage.total - inStage.done;
+
+      stageCount.textContent = `${inStage.done}/${inStage.total}`;
 
       overallBar.setValue(progress.percent);
       overallText.textContent =
@@ -292,6 +297,115 @@
       field.focus();
     }
 
+    /* --------------------------------------------------------------------- */
+    /* Task due dates                                                        */
+    /* --------------------------------------------------------------------- */
+
+    /**
+     * A task's due date is optional and belongs to THIS project's task alone —
+     * the stage templates carry no dates, so nothing here can change the
+     * workflow definition or another project. Available on template-derived and
+     * custom tasks alike.
+     */
+
+    /** `yyyy-mm-dd` for a native date input, in local time. Empty when unset. */
+    function dateInputValue(value) {
+      const date = utils.parseDate(value);
+      if (!date) return '';
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    }
+
+    /**
+     * What to show beside a task for its due date.
+     * An unparseable stored value yields no text rather than "Invalid Date".
+     *
+     * `state` names the same branch the wording already took, so the row can be
+     * styled without anyone computing the date a second way. The strings are
+     * untouched: they remain the meaning, and the colour only reinforces them.
+     *
+     * @returns {{text:string, overdue:boolean, state:string}}
+     */
+    function dueInfo(task) {
+      if (!task.dueDate) return { text: '', overdue: false, state: 'none' };
+      const days = utils.daysUntil(task.dueDate);
+      if (days == null) return { text: '', overdue: false, state: 'none' };
+      const date = utils.formatDate(task.dueDate, TASK_DATE_OPTS);
+      // A finished task is never overdue, however late it was completed.
+      if (task.done) return { text: `Due ${date}`, overdue: false, state: 'done' };
+      if (days < 0) return { text: `Overdue · was due ${date}`, overdue: true, state: 'overdue' };
+      if (days === 0) return { text: 'Due today', overdue: false, state: 'today' };
+      if (days === 1) return { text: 'Due tomorrow', overdue: false, state: 'tomorrow' };
+      return { text: `Due ${date}`, overdue: false, state: 'future' };
+    }
+
+    function openDueDateEditor(task) {
+      const had = !!task.dueDate;
+
+      const field = C.Input.create({
+        label: 'Due date',
+        type: 'date',
+        value: dateInputValue(task.dueDate),
+        helperText: 'Optional. Incomplete tasks past their date appear on your Dashboard.',
+      });
+
+      function apply(value) {
+        task.dueDate = value || null;
+        persist();
+        renderTaskList();
+        modal.close();
+        C.Toast.show({
+          variant: 'success',
+          title: value ? 'Due date set' : 'Due date cleared',
+          message: task.label,
+        });
+        focusTaskAction(task.id, 'due');
+      }
+
+      const cancel = C.Button.create({
+        label: 'Cancel',
+        variant: 'ghost',
+        onClick: () => modal.close(),
+      });
+      const clear = had
+        ? C.Button.create({
+            label: 'Clear due date',
+            variant: 'secondary',
+            onClick: () => apply(null),
+          })
+        : null;
+      const save = C.Button.create({
+        label: 'Save',
+        variant: 'primary',
+        onClick: () => apply(field.getValue()),
+      });
+
+      const form = dom.el(
+        'form',
+        {
+          on: {
+            submit: (event) => {
+              event.preventDefault();
+              apply(field.getValue());
+            },
+          },
+        },
+        field
+      );
+
+      const modal = C.Modal.create({
+        title: had ? 'Edit due date' : 'Add a due date',
+        size: 'sm',
+        body: dom.el('div', { class: 'confirm-body' }, [
+          dom.el('p', { class: 'confirm-body__note', text: `“${task.label}”` }),
+          form,
+        ]),
+        footer: [cancel, clear, save].filter(Boolean),
+      });
+      modal.open();
+      field.focus();
+    }
+
     function deleteCustomTask(task) {
       if (!task.custom) return;
       const tasks = orderedStageTasks();
@@ -333,12 +447,24 @@
 
     function buildTaskRow(task, index, tasks) {
       const meta = dom.el('span', { class: 'task-row__meta' });
+      const dueEl = dom.el('span', { class: 'task-row__due', hidden: true });
 
       function syncMeta() {
         meta.textContent =
           task.done && task.doneAt
             ? `Completed ${utils.formatDate(task.doneAt, TASK_DATE_OPTS)}`
             : '';
+
+        // Overdue is carried by the wording as well as the colour, so it does not
+        // depend on colour alone. Completing a task clears it immediately.
+        const due = dueInfo(task);
+        dueEl.textContent = due.text;
+        dueEl.hidden = !due.text;
+        dueEl.classList.toggle('is-overdue', due.overdue);
+        // One attribute drives the row treatment, so ticking a task drops the
+        // danger tint and rail in the same update that clears the wording.
+        dueEl.dataset.due = due.state;
+        row.dataset.due = due.state;
       }
 
       const checkbox = C.Checkbox.create({
@@ -355,10 +481,28 @@
         },
       });
 
+      // Custom tasks only — a template-derived task never carries this badge.
       const badges = task.custom
-        ? C.Badge.create({ label: 'Custom', variant: 'neutral' })
+        ? C.Badge.create({ label: 'Custom', variant: 'neutral', className: 'task-row__badge' })
         : null;
-      const actions = task.custom
+
+      // Every task can carry a due date — template-derived ones included.
+      const dueLabel = task.dueDate
+        ? `Change the due date for “${task.label}”`
+        : `Set a due date for “${task.label}”`;
+      const dueButton = C.IconButton.create({
+        icon: 'calendar',
+        ariaLabel: dueLabel,
+        size: 'sm',
+        onClick: () => openDueDateEditor(task),
+      });
+      dueButton.dataset.taskId = task.id;
+      dueButton.dataset.action = 'due';
+      dueButton.setAttribute('title', dueLabel);
+
+      // Reordering, renaming and deleting stay limited to custom tasks: a
+      // template-derived task's label and position come from the workflow.
+      const customActions = task.custom
         ? [
             {
               icon: 'chevronUp',
@@ -403,16 +547,20 @@
           })
         : [];
 
+      // Four regions: checkbox, label (+ badge), due date, metadata/actions.
+      // The metadata and the action cluster share the last region so the grid
+      // stays at four tracks; both stay separate focusable structures.
       const row = dom.el(
         'div',
         { class: `task-row${task.done ? ' is-done' : ''}` },
         [
           checkbox,
           badges,
-          meta,
-          actions.length
-            ? dom.el('div', { class: 'task-row__actions' }, actions)
-            : null,
+          dueEl,
+          dom.el('div', { class: 'task-row__end' }, [
+            meta,
+            dom.el('div', { class: 'task-row__actions' }, [dueButton].concat(customActions)),
+          ]),
         ].filter(Boolean)
       );
       syncMeta();
@@ -457,12 +605,68 @@
     /* Stage notes (auto-saved)                                              */
     /* --------------------------------------------------------------------- */
 
+    /**
+     * The four states of the stage-notes indicator, on the shared Step 2 CSS.
+     * The WORD is the meaning; the tint and the dot only reinforce it.
+     */
+    const SAVE_STATES = {
+      unsaved: { className: 'save-state--unsaved', text: 'Unsaved changes' },
+      saving: { className: 'save-state--saving', text: 'Saving…' },
+      saved: { className: 'save-state--saved', text: 'Saved' },
+      failed: { className: 'save-state--failed', text: 'Not saved' },
+    };
+
     function buildNotes() {
-      const savedIndicator = dom.el('span', {
-        class: 'workflow__saved',
-        attrs: { 'aria-live': 'polite' },
+      const saveDot = dom.el('span', {
+        class: 'save-state__dot',
+        attrs: { 'aria-hidden': 'true' },
       });
-      let hideTimer = null;
+      const saveText = dom.el('span', { class: 'save-state__text' });
+      // Polite, exactly as the shipped "Saved" indicator was: a save state is
+      // never worth interrupting for, and the text changes once per edit burst
+      // rather than once per keystroke.
+      const savedIndicator = dom.el(
+        'span',
+        { class: 'save-state workflow__save-state', attrs: { 'aria-live': 'polite' } },
+        [saveDot, saveText]
+      );
+
+      /** null = idle: this editor has neither been touched nor saved yet. */
+      let saveState = null;
+      /** Bumped on every transition. Timers carry the value they were born with. */
+      let generation = 0;
+      let clearTimer = null;
+
+      function setSaveState(next) {
+        // Re-entering the same state is not a transition, so nothing is
+        // rewritten and the live region does not announce again.
+        if (next === saveState) return;
+        saveState = next;
+        generation += 1;
+        if (clearTimer) {
+          clearTimeout(clearTimer);
+          clearTimer = null;
+        }
+
+        Object.keys(SAVE_STATES).forEach((key) => {
+          savedIndicator.classList.remove(SAVE_STATES[key].className);
+        });
+        savedIndicator.classList.toggle('is-visible', !!next);
+        saveText.textContent = next ? SAVE_STATES[next].text : '';
+        if (!next) return;
+        savedIndicator.classList.add(SAVE_STATES[next].className);
+
+        // "Saved" is a confirmation, not a standing label, so it fades on the
+        // shipped 2s lifecycle. The generation check is what stops this timer
+        // from erasing a newer Unsaved, Saving or Not-saved state.
+        if (next === 'saved') {
+          const mine = generation;
+          clearTimer = setTimeout(() => {
+            clearTimer = null;
+            if (generation === mine) setSaveState(null);
+          }, SAVED_VISIBLE_MS);
+        }
+      }
 
       const field = C.Input.create({
         type: 'textarea',
@@ -472,22 +676,30 @@
       });
       field.input.setAttribute('aria-label', `Notes for the ${stage.name} stage`);
 
-      function showSaved() {
-        savedIndicator.textContent = 'Saved';
-        savedIndicator.classList.add('is-visible');
-        if (hideTimer) clearTimeout(hideTimer);
-        hideTimer = setTimeout(() => {
-          savedIndicator.classList.remove('is-visible');
-        }, SAVED_VISIBLE_MS);
-      }
-
       function saveNow() {
         const value = field.getValue();
         if (!record.stageNotes) record.stageNotes = {};
-        if (record.stageNotes[stage.key] === value) return;
+        if (record.stageNotes[stage.key] === value) {
+          // Nothing to write. Typing and reverting resolves back to Saved, but
+          // a latched failure stays latched: the value we are comparing against
+          // is the one that never reached the disk.
+          if (saveState === 'unsaved') setSaveState('saved');
+          return;
+        }
         record.stageNotes[stage.key] = value;
-        persist();
-        showSaved();
+        // Saving is announced before the attempt, never after it: the storage
+        // layer is synchronous, so this is the only honest place for it.
+        setSaveState('saving');
+        try {
+          persist();
+        } catch (error) {
+          // storage has already raised its own failure notice and toast. Latch
+          // the indicator and rethrow, so the debounce keeps the edit pending
+          // for a retry and flushEditors() still reports the failure upward.
+          setSaveState('failed');
+          throw error;
+        }
+        setSaveState('saved');
       }
 
       const saveSoon = utils.debounce(saveNow, NOTES_SAVE_DELAY);
@@ -503,7 +715,12 @@
         return true;
       });
 
-      field.input.addEventListener('input', saveSoon);
+      // The value changed but nothing has been written yet — say exactly that,
+      // before the debounce fires.
+      field.input.addEventListener('input', () => {
+        setSaveState('unsaved');
+        saveSoon();
+      });
       // Leaving the field commits immediately, so nothing is lost on navigation.
       field.input.addEventListener('blur', () => {
         if (saveSoon.pending()) saveSoon.flush();
@@ -667,38 +884,73 @@
       dom.el('div', { class: 'workflow__progress' }, [overallBar, overallText]),
     ]);
 
+    /* The head reads left to right: what this section is, which stage you are
+       in, what the stage is for — then, on the right, the same numbers the
+       meter and its caption already carry. Nothing here is a new derivation and
+       nothing is interactive. */
     const currentCard = C.Card.create({
       className: 'stage-card',
       children: [
         dom.el('div', { class: 'stage-card__head' }, [
           dom.el('div', { class: 'stage-card__identity' }, [
-            dom.el('span', {
-              class: 'stage-card__dot',
-              dataset: { stageOrder: String(stage.order) },
-            }),
-            dom.el('h3', { class: 'stage-card__title', text: stage.name }),
-            dom.el('span', {
-              class: 'stage-card__position',
-              text: `Stage ${stage.order} of ${stages.length}`,
-            }),
+            dom.el('p', { class: 'stage-card__eyebrow', text: 'Current stage' }),
+            dom.el('div', { class: 'stage-card__name' }, [
+              dom.el('span', {
+                class: 'stage-card__dot',
+                dataset: { stageOrder: String(stage.order) },
+              }),
+              // The name is text, so the stage colour is never the only signal.
+              dom.el('h3', { class: 'stage-card__title', text: stage.name }),
+            ]),
+            stage.description
+              ? dom.el('p', { class: 'stage-card__description', text: stage.description })
+              : null,
+          ].filter(Boolean)),
+          dom.el('div', { class: 'stage-card__metrics' }, [
+            dom.el('div', { class: 'stage-card__numeral-row' }, [
+              dom.el('span', {
+                class: 'stage-card__numeral',
+                dataset: { stageOrder: String(stage.order) },
+                text: String(stage.order),
+                attrs: { 'aria-hidden': 'true' },
+              }),
+              dom.el('span', {
+                class: 'stage-card__position',
+                text: `Stage ${stage.order} of ${stages.length}`,
+              }),
+              stageCount,
+            ]),
+            // The existing accessible meter, tinted with the stage colour. No
+            // second progressbar is introduced, so nothing is announced twice.
+            dom.el(
+              'div',
+              {
+                class: 'workflow__progress workflow__progress--mini',
+                dataset: { stageOrder: String(stage.order) },
+              },
+              [stageBar, stageText]
+            ),
           ]),
         ]),
-        stage.description
-          ? dom.el('p', { class: 'stage-card__description', text: stage.description })
-          : null,
-        dom.el('div', { class: 'workflow__progress' }, [stageBar, stageText]),
-      ].filter(Boolean),
+      ],
     });
 
+    /* Two columns on desktop: the stage and its checklist lead, notes and the
+       contextual panels sit in a narrower rail. DOM order is the reading order
+       — main column first — so focus never disagrees with what is on screen,
+       and the same order survives the single-column collapse. */
     const root = dom.el('div', { class: 'workflow' }, [
       overview,
-      currentCard,
-      buildTaskSection(),
-      dom.el('div', { class: 'workflow-context' }, [
-        StudioOS.modules.promptLibrary.buildContextual(record),
-        StudioOS.modules.projectResources.buildContextual(record),
+      dom.el('div', { class: 'workflow__columns' }, [
+        dom.el('div', { class: 'workflow__main' }, [currentCard, buildTaskSection()]),
+        dom.el('div', { class: 'workflow__rail' }, [
+          buildNotes(),
+          dom.el('div', { class: 'workflow-context' }, [
+            StudioOS.modules.promptLibrary.buildContextual(record),
+            StudioOS.modules.projectResources.buildContextual(record),
+          ]),
+        ]),
       ]),
-      buildNotes(),
       buildActions(),
     ]);
 

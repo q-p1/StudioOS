@@ -10,10 +10,27 @@
  * Public API: StudioOS.components.Toast
  *   - show(options) → { dismiss() }
  *       options: { variant='info', title?, message?, duration=4000,
- *                  action?: { label, onClick } }
+ *                  action?: { label, onClick }, announce=true }
  *                 duration=0 keeps the toast until dismissed.
  *                 `action` renders one inline button (e.g. Undo) that dismisses
  *                 the toast after its handler runs.
+ *                 `announce: false` opts THIS toast out of automatic screen
+ *                 reader announcement — see below. Everything else about it is
+ *                 unchanged, including its buttons.
+ *
+ * ANNOUNCING ONCE
+ *   A latched storage problem is shown twice on purpose: as an inline notice in
+ *   the content region (where it cannot be missed) and as a toast (where the
+ *   user is already looking). Announcing the same sentence twice is noise, so
+ *   the inline notice owns the announcement and its toast passes
+ *   `announce: false`.
+ *
+ *   That is done with `aria-live="off"` on the toast plus dropping the
+ *   alert/status role — NOT `aria-hidden`. The toast keeps a dismiss button and
+ *   sometimes an action button; hiding it would strip two real controls from
+ *   assistive technology. `aria-live="off"` overrides the region's polite
+ *   setting for this subtree and stops the automatic announcement while leaving
+ *   everything reachable.
  *
  * @see docs/UX-Spec.md §4.13
  */
@@ -87,12 +104,18 @@
       on: { click: dismiss },
     });
 
+    // Default: errors are assertive, everything else is polite (via the region).
+    // When the caller has already announced the same words elsewhere, the toast
+    // stays visible and operable but announces nothing (see the header note).
+    const announce = o.announce !== false;
+
     const toast = dom.el(
       'div',
       {
         class: `toast toast--${variant}`,
-        // Errors are assertive; everything else is polite (via the region).
-        attrs: { role: variant === 'error' ? 'alert' : 'status' },
+        attrs: announce
+          ? { role: variant === 'error' ? 'alert' : 'status' }
+          : { 'aria-live': 'off' },
       },
       [
         dom.el('span', { class: 'toast__icon', html: icons.get(ICON[variant] || 'info', { size: 18 }) }),

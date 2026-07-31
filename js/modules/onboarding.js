@@ -220,9 +220,12 @@
       variant: 'ghost',
       onClick: () => panel && panel.close(),
     });
+    // The expected outcome, so it carries the weight: Skip stays a ghost button
+    // at its default size beside it. Both still lead to the same place.
     const startButton = C.Button.create({
       label: 'Start using StudioOS',
       variant: 'primary',
+      size: 'lg',
       onClick: () => panel && panel.close(),
     });
 
