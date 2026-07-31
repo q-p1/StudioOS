@@ -331,7 +331,12 @@
     const progress = progressOf(project, stages);
 
     const heading = dom.el('div', { class: 'project-card__heading' }, [
-      dom.el('h3', { class: 'project-card__title' }, [buildOpenControl(project)]),
+      // h2, not h3: project cards render only in the Projects list, whose one
+      // heading above them is the page h1. An h3 there skipped a level for
+      // screen-reader users navigating by heading. The tag carries no styling
+      // — reset.css makes every heading inherit its size and weight — so the
+      // card looks and behaves exactly as before.
+      dom.el('h2', { class: 'project-card__title' }, [buildOpenControl(project)]),
       dom.el('p', {
         class: 'project-card__client',
         text: project.clientName

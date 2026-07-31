@@ -716,7 +716,13 @@
           dom.el('div', { class: 'prompt-card__meta' }, meta),
           favourite,
         ]),
-        dom.el('h3', { class: 'prompt-card__title', text: resource.title }),
+        // Same rule as a prompt card: h2 in the standalone library, where the
+        // page h1 is the only heading above it, and h3 in a project, where the
+        // workspace title is already an h2. The tag carries no styling.
+        dom.el(mode === 'library' ? 'h2' : 'h3', {
+          class: 'prompt-card__title',
+          text: resource.title,
+        }),
         resource.description
           ? dom.el('p', { class: 'resource-card__description', text: resource.description })
           : null,
