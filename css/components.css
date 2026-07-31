@@ -61,9 +61,17 @@
   color: var(--color-accent);
 }
 .brand__name {
-  font-size: var(--font-size-h3);
+  min-width: 0;
+}
+/* The wordmark carries the display treatment. --font-display is an alias for
+   the system sans stack (Option B): the "display" quality comes from size,
+   weight and tracking, never from a second family — no font file, no
+   @font-face, no network request. */
+.brand__wordmark {
+  font-family: var(--font-display);
+  font-size: var(--font-size-h2);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-snug);
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text-primary);
 }
 .nav {
@@ -75,6 +83,7 @@
   gap: var(--space-2);
 }
 .nav__item {
+  position: relative; /* anchors the active rail */
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -95,11 +104,28 @@
   background: var(--color-bg-sunken);
   color: var(--color-text-primary);
 }
+/* Orientation, not emphasis. A filled accent block shouts the thing the user
+   already knows; a lifted surface with an accent rail just says "you are here".
+   Three signals carry it, so none of them is load-bearing alone: the item sits
+   on --color-surface against the sidebar's --color-bg-subtle, it gains
+   --shadow-1, and its label goes primary at weight 600. That means it survives
+   greyscale, and it survives the icon rail where the label is gone. */
 .nav__item.is-active,
 .nav__item.is-active:hover {
-  background: var(--color-accent-subtle);
-  color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
   font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-1);
+}
+.nav__item.is-active::before {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  bottom: var(--space-1);
+  left: 0;
+  width: var(--rail-width);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
 }
 .nav__icon {
   display: inline-flex;
@@ -108,10 +134,21 @@
 .nav__label {
   white-space: nowrap;
 }
+/* A hairline separates the footer from the navigation so the version and the
+   workspace line read as chrome rather than as two more nav entries. */
 .sidebar__footer {
-  padding: var(--space-3) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  border-top: 1px solid var(--color-border);
   color: var(--color-text-tertiary);
   font-size: var(--font-size-caption);
+}
+.sidebar__version,
+.sidebar__note {
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-caption); /* 12px floor — never smaller */
 }
 
 @media (max-width: 1023px) {
@@ -143,12 +180,20 @@
 }
 
 /* --- Header --------------------------------------------------------------- */
+/* The header spans the full width so its bottom rule reaches both edges, but
+   its CONTENTS sit on the same axis as the centered content column below. The
+   max() reproduces that column's left edge — the centering margin plus the page
+   gutter — and falls back to a plain gutter once the column stops being
+   centered. That is what aligns the breadcrumb with the page title. */
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: 0 var(--space-6);
+  padding-inline: max(
+    var(--gutter-page),
+    calc((100% - var(--content-max-width)) / 2 + var(--gutter-page))
+  );
   background: var(--color-bg);
   border-bottom: 1px solid var(--color-border);
 }
@@ -174,17 +219,42 @@
 }
 
 /* --- Page container ------------------------------------------------------- */
+/* No entry animation. Pages are hidden and shown, never rebuilt, so animating
+   one on becoming visible replays a "something changed" cue every time the user
+   returns to a screen they already know — Dashboard → Projects → Dashboard
+   should feel like turning back to a page, not like loading one. Motion is
+   reserved for things that genuinely changed: modals, toasts, menus, tabs,
+   progress and stage transitions all keep theirs. */
 .page {
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  animation: page-enter var(--motion-base) var(--ease-standard);
 }
+/* Heading left, actions right, on one baseline row. */
 .page__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.page__heading {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+}
+/* The action slot is shell infrastructure: it ships empty and hidden, and no
+   module fills it in this step. `[hidden]` needs the explicit rule because the
+   display below would otherwise beat the attribute's default. */
+.page__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+.page__actions[hidden] {
+  display: none;
 }
 .page__title {
   font-size: var(--font-size-display);
@@ -201,14 +271,17 @@
   display: flex;
   flex-direction: column;
 }
-@keyframes page-enter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
+
+/* Narrow shell: the heading and its actions stack, and populated actions get
+   the full width to work with once a module starts using the slot. An empty
+   slot is still `hidden`, so this reserves nothing. */
+@media (max-width: 767px) {
+  .page__header {
+    flex-direction: column;
+    align-items: stretch;
   }
-  to {
-    opacity: 1;
-    transform: none;
+  .page__actions {
+    flex: 1 1 auto;
   }
 }
 
@@ -238,13 +311,13 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
+  gap: 7px;
   height: 34px;
-  padding: 0 var(--space-4);
+  padding: 0 14px;
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font-family: inherit;
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-small); /* 13px */
   font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
@@ -259,26 +332,31 @@
 .btn--block {
   width: 100%;
 }
-/* Sizes */
+/* Sizes. Coarse pointers add a 44px min-height on top of these (see the
+   pointer block at the end of this file); the glyph never grows. */
 .btn--sm {
   height: 28px;
   padding: 0 var(--space-3);
-  font-size: var(--font-size-small);
 }
 .btn--lg {
-  height: 40px;
-  padding: 0 var(--space-5);
+  height: 38px;
+  padding: 0 17px;
 }
 /* Variants */
+/* Ink leads, iris orients. The primary action is near-black; the accent is
+   reserved for focus, links, active navigation and progress — things that say
+   where you are, not what to do. */
 .btn--primary {
-  background: var(--color-accent-solid);
-  color: var(--color-accent-text);
+  background: var(--color-ink);
+  color: var(--color-ink-text);
+  box-shadow: var(--shadow-1);
 }
 .btn--primary:not(:disabled):hover {
-  background: var(--color-accent-solid-hover);
+  background: var(--color-ink-hover);
 }
 .btn--primary:not(:disabled):active {
-  background: var(--color-accent-solid-active);
+  background: var(--color-ink-hover);
+  box-shadow: none;
 }
 .btn--secondary {
   background: var(--color-surface);
@@ -296,19 +374,31 @@
   background: var(--color-bg-sunken);
   color: var(--color-text-primary);
 }
+/* Outline-first: a destructive action should read as serious without shouting
+   from every toolbar it appears in. It fills only on hover — and inside a
+   destructive dialog, where the confirm button is the one thing being asked
+   about (see .modal--sm below). */
 .btn--destructive {
-  background: var(--color-danger-solid);
-  color: var(--color-accent-text);
+  background: var(--color-surface);
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+  font-weight: var(--font-weight-semibold);
 }
 .btn--destructive:not(:disabled):hover {
-  background: var(--color-danger-solid-hover);
+  background: var(--color-danger-solid);
+  border-color: var(--color-danger-solid);
+  color: #ffffff;
 }
-/* Disabled */
+/* Disabled. The border is what tells it apart from a hovered secondary, which
+   also lands on a sunken background; opacity stays 1 so the label does not
+   double-fade. */
 .btn:disabled,
 .btn[aria-disabled="true"] {
   background: var(--color-bg-sunken);
   border-color: var(--color-border);
-  color: var(--color-text-disabled);
+  color: var(--color-text-secondary);
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
 }
 /* Loading */
@@ -335,8 +425,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   border: 0;
   background: transparent;
   border-radius: var(--radius-md);
@@ -360,16 +450,25 @@
   background: transparent;
   color: var(--color-text-primary);
 }
+/* Danger hover tints the surface as well as the glyph, so the destructive
+   action in a hover-revealed cluster is unmistakable before it is clicked. */
+.icon-btn--danger:not(:disabled):hover {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+/* Retained as a compatibility alias: `variant: 'circular'` is still part of
+   iconButton.js's API and the component showcase still renders it. The pill
+   shape is what changes, not the class. */
 .icon-btn--circular {
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-md);
 }
 .icon-btn--sm {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
 }
 .icon-btn--lg {
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
 }
 
 /* --- Field / Input -------------------------------------------------------- */
@@ -378,8 +477,11 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+.field {
+  gap: 5px;
+}
 .field__label {
-  font-size: var(--font-size-small);
+  font-size: 0.78125rem; /* 12.5px */
   font-weight: var(--font-weight-medium);
   color: var(--color-text-secondary);
 }
@@ -387,10 +489,12 @@
   color: var(--color-danger);
 }
 .input {
-  height: 34px;
-  padding: 0 var(--space-3);
+  height: 36px;
+  padding: 0 11px;
   border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-sm);
+  /* Fields and buttons now share one radius, so a field beside a button reads
+     as one row rather than two shapes. */
+  border-radius: var(--radius-md);
   background: var(--color-surface);
   color: var(--color-text-primary);
   font-family: inherit;
@@ -407,7 +511,7 @@
 .input:focus-visible {
   outline: none;
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: var(--focus-halo);
 }
 .input:disabled {
   background: var(--color-bg-sunken);
@@ -418,22 +522,34 @@
   border-color: var(--color-danger);
 }
 .field.is-error .input:focus-visible {
-  box-shadow: 0 0 0 3px var(--color-danger-bg);
+  box-shadow: var(--focus-halo-danger);
 }
 .field__help {
-  font-size: var(--font-size-small);
+  font-size: 0.71875rem; /* 11.5px */
   color: var(--color-text-tertiary);
 }
+/* The error message pairs a decorative glyph with the wording, so the failure
+   is never carried by the red alone. Danger ink on the page background clears
+   AA — this is not the danger-on-danger-tint pairing that does not. */
 .field__error {
-  font-size: var(--font-size-small);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--font-size-caption); /* 12px */
+  font-weight: var(--font-weight-medium);
   color: var(--color-danger);
+}
+.field__error-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
 }
 
 /* Multi-line and select variants of the same field control. */
 .input--textarea {
   height: auto;
   min-height: 76px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) 11px;
   line-height: var(--line-height-body);
   resize: vertical;
 }
@@ -447,13 +563,16 @@
 }
 
 /* --- Search input --------------------------------------------------------- */
+/* Two jobs share this shell: the header control that opens the palette, and a
+   real toolbar input. The base is the toolbar; --trigger is the header variant.
+   Both keep .search__input, which is what the `/` shortcut finds. */
 .search {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 34px;
+  height: 36px;
   min-width: 200px;
-  padding: 0 var(--space-3);
+  padding: 0 11px;
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: var(--radius-md);
@@ -462,7 +581,66 @@
 }
 .search:focus-within {
   border-color: var(--color-accent);
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+  box-shadow: var(--focus-halo);
+}
+/* Header/palette-trigger variant. It is a button, not a field: it never takes
+   text, so it says what it opens and shows the shortcut that does the same
+   thing. The cursor and the shortcut chip are what keep it from reading as an
+   input the user could type into. */
+.search--trigger {
+  height: 32px;
+  min-width: 248px;
+  justify-content: flex-start;
+  background: var(--color-surface);
+  cursor: pointer;
+}
+.search--trigger:hover {
+  border-color: var(--color-border-strong);
+  background: var(--color-bg-subtle);
+}
+.search--trigger:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-accent);
+  outline-offset: var(--focus-ring-offset);
+}
+.search__placeholder {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-small);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search__kbd {
+  flex: 0 0 auto;
+  padding: 2px var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-tertiary);
+  font-family: var(--font-mono);
+  font-size: var(--font-size-caption);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Narrow shell: collapse to an icon-style trigger. Only the visible secondary
+   text and the shortcut chip go — the button, its listener and its full
+   accessible name are untouched, so `aria-label` still reads "Search projects,
+   pages and actions" and ⌘K still works. The glyph does not grow; the hit area
+   widens to the 44px floor. */
+@media (max-width: 767px) {
+  .search--trigger {
+    width: var(--touch-target);
+    min-width: var(--touch-target);
+    padding: 0;
+    justify-content: center;
+  }
+  .search--trigger .search__placeholder,
+  .search--trigger .search__kbd {
+    display: none;
+  }
 }
 .search__icon {
   display: inline-flex;
@@ -509,7 +687,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  height: 40px;
+  height: 38px;
   padding: 0 var(--space-3);
   border: 0;
   /* The active indicator is a 2px underline flush with the list's border. */
@@ -518,7 +696,7 @@
   background: transparent;
   color: var(--color-text-secondary);
   font-family: inherit;
-  font-size: var(--font-size-body);
+  font-size: 0.84375rem; /* 13.5px */
   font-weight: var(--font-weight-medium);
   white-space: nowrap;
   cursor: pointer;
@@ -531,9 +709,12 @@
 .tabs__tab:hover {
   color: var(--color-text-primary);
 }
+/* Ink underline, not accent: the active tab says where you are through weight
+   and position, leaving the accent for focus and links. */
 .tabs__tab.is-active {
   color: var(--color-text-primary);
-  border-bottom-color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
+  border-bottom-color: var(--color-ink);
 }
 .tabs__tab:disabled {
   color: var(--color-text-disabled);
@@ -549,8 +730,8 @@
 .card {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-5);
+  border-radius: var(--radius-lg);
+  padding: var(--space-card);
 }
 .card--elevated {
   box-shadow: var(--shadow-2);
@@ -560,9 +741,11 @@
   transition: box-shadow var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard);
 }
+/* Hover lift belongs to interactive cards only — a static card that rises when
+   the cursor passes over it is a promise the card does not keep. */
 .card--interactive:hover {
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 
 /* --- Badge ---------------------------------------------------------------- */
@@ -570,10 +753,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 22px;
+  height: 21px;
   padding: 0 var(--space-2);
   border-radius: var(--radius-full);
-  font-size: var(--font-size-caption);
+  font-size: 0.71875rem; /* 11.5px */
   font-weight: var(--font-weight-medium);
   line-height: 1;
   white-space: nowrap;
@@ -591,16 +774,33 @@
   background: var(--color-bg-sunken);
   color: var(--color-text-secondary);
 }
+/* CONTRAST. Success and danger ink over their own tints measure 4.48:1 and
+   4.23:1 in light — under AA for a label this small. The semantic meaning is
+   carried by the tinted background, the dot/icon and the written word, so the
+   LABEL moves to primary ink and the hue moves to the dot. Warning follows the
+   same shape for consistency. The global tokens are untouched. */
 .badge--success {
   background: var(--color-success-bg);
+  color: var(--color-text-primary);
+}
+.badge--success .badge__dot,
+.badge--success .badge__icon {
   color: var(--color-success);
 }
 .badge--warning {
   background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+}
+.badge--warning .badge__dot,
+.badge--warning .badge__icon {
   color: var(--color-warning);
 }
 .badge--error {
   background: var(--color-danger-bg);
+  color: var(--color-text-primary);
+}
+.badge--error .badge__dot,
+.badge--error .badge__icon {
   color: var(--color-danger);
 }
 .badge--info {
@@ -679,7 +879,7 @@
 .progress__track {
   position: relative;
   flex: 1 1 auto;
-  height: 6px;
+  height: 5px;
   background: var(--color-bg-sunken);
   border-radius: var(--radius-full);
   overflow: hidden;
@@ -740,7 +940,7 @@
 .tooltip {
   position: fixed;
   z-index: var(--z-palette);
-  max-width: 240px;
+  max-width: 260px;
   padding: var(--space-1) var(--space-2);
   background: var(--color-text-primary);
   color: var(--color-bg);
@@ -889,7 +1089,7 @@ body.has-modal {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  padding: var(--space-6);
   background: var(--color-scrim);
   animation: overlay-in var(--motion-base) var(--ease-standard);
 }
@@ -897,10 +1097,13 @@ body.has-modal {
   display: flex;
   flex-direction: column;
   width: 100%;
-  max-height: 85vh;
+  /* 85vh alone allows 870px on a 1024-tall portrait tablet, which the
+     twelve-field project form fills completely. The absolute cap keeps the
+     footer on screen at every supported height. */
+  max-height: min(85vh, 720px);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-3);
   animation: modal-in var(--motion-slow) var(--ease-standard);
 }
@@ -918,7 +1121,8 @@ body.has-modal {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  padding: var(--space-5) var(--space-5) var(--space-4);
+  padding: 18px 22px 15px;
+  border-bottom: 1px solid var(--color-border);
 }
 .modal__title {
   font-size: var(--font-size-h2);
@@ -926,17 +1130,58 @@ body.has-modal {
   color: var(--color-text-primary);
 }
 .modal__body {
-  padding: 0 var(--space-5) var(--space-5);
+  padding: 18px 22px 20px;
   overflow-y: auto;
   color: var(--color-text-secondary);
+}
+/* Optional sub-line stating the form's contract. Rendered only when a caller
+   passes one (see modal.js); every existing caller is unaffected. */
+.modal__subtitle {
+  font-size: 0.78125rem; /* 12.5px */
+  color: var(--color-text-tertiary);
+}
+.modal__heading {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 .modal__footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-5);
+  padding: 12px 22px;
+  background: var(--color-bg-subtle);
   border-top: 1px solid var(--color-border);
+}
+/* When a hint is present the footer splits: hint left, buttons right. */
+.modal__footer:has(.modal__hint) {
+  justify-content: space-between;
+}
+.modal__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
+.modal__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* A destructive dialog is asking about exactly one thing, so its confirm
+   button keeps the filled treatment. Everywhere else destructive is outline
+   first. This is a selector on existing markup — no logic knows about it. */
+.modal--sm .modal__footer .btn--destructive {
+  background: var(--color-danger-solid);
+  border-color: var(--color-danger-solid);
+  color: #ffffff;
+}
+.modal--sm .modal__footer .btn--destructive:not(:disabled):hover {
+  background: var(--color-danger-solid-hover);
+  border-color: var(--color-danger-solid-hover);
 }
 @keyframes overlay-in {
   from {
@@ -971,25 +1216,38 @@ body.has-modal {
   padding: var(--space-12) var(--space-4) var(--space-8);
   text-align: center;
 }
+/* Compact sits INSIDE a titled card, so it needs far less air. The class was
+   already emitted by emptyState.js but had no rule, which is why nested empty
+   states have been as tall as full-page ones. */
+.empty-state--compact {
+  padding: var(--space-6) var(--space-5);
+  gap: var(--space-2);
+}
+.empty-state--compact .empty-state__icon {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 0;
+}
+/* A restrained rounded square, not a circle — pills read as marketing. */
 .empty-state__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 48px;
-  height: 48px;
+  width: 38px;
+  height: 38px;
   margin-bottom: var(--space-2);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-lg);
   background: var(--color-bg-sunken);
   color: var(--color-text-tertiary);
 }
 .empty-state__title {
-  font-size: var(--font-size-h2);
+  font-size: var(--font-size-section); /* 14px */
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
 }
 .empty-state__text {
-  font-size: var(--font-size-body);
-  line-height: var(--line-height-body);
+  font-size: var(--font-size-small); /* 13px */
+  line-height: var(--line-height-small);
   color: var(--color-text-secondary);
 }
 .empty-state__action {
@@ -1002,4 +1260,339 @@ body.has-modal {
 .empty-state__hint {
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
+}
+
+/* --- Notice · three levels ------------------------------------------------ */
+/* A reader must be able to rank two notices without reading them. The three
+   levels differ by border weight and rail width, not only by hue, and each one
+   ships an icon plus a stated consequence — colour never carries the meaning.
+
+   Used directly by the inline application notices (js/app.js) and adopted by the
+   four notice-like surfaces that already existed (see css/modules.css). */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border-radius: var(--radius-md);
+}
+.notice__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+.notice__body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.notice__title {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  /* Primary, not danger: the container is already red, and the sentence that
+     states the consequence has to stay maximally legible. */
+  color: var(--color-text-primary);
+}
+.notice__text {
+  font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
+  color: var(--color-text-secondary);
+}
+.notice__title + .notice__text {
+  margin-top: 2px;
+}
+.notice__actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Critical — full border + the strong rail. The loudest surface in the app. */
+.notice--critical {
+  padding: 13px 15px;
+  background: var(--color-danger-bg);
+  border: 1px solid var(--color-danger);
+  border-left-width: var(--rail-width-strong);
+}
+.notice--critical .notice__icon {
+  color: var(--color-danger);
+}
+
+/* Warning — tinted panel with a rail and NO full border. That missing border is
+   what makes it read as a step below critical at a glance. */
+.notice--warning {
+  padding: 12px 15px;
+  background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
+}
+.notice--warning .notice__icon {
+  color: var(--color-warning);
+}
+
+/* Informational — quietest. Subtle surface, ordinary hairline, accent rail. */
+.notice--info {
+  padding: 11px 14px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-left: var(--rail-width) solid var(--color-accent);
+}
+.notice--info .notice__icon {
+  color: var(--color-accent);
+}
+.notice--info .notice__text {
+  color: var(--color-text-secondary);
+}
+
+/* Inline application notices: latched storage conditions, stacked above the
+   page heading so a corner toast is never the only place a blocking problem
+   appears. Empty by default and collapsed to nothing when there is none. */
+.app-notices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* Separates the stack from the page heading below it. Collapses with the
+     host when there is nothing to show. */
+  margin-bottom: var(--space-5);
+}
+.app-notices:empty {
+  display: none;
+}
+.app-notices .notice {
+  /* Reserve the danger rail's width on every level so stacked notices align. */
+  width: 100%;
+}
+
+/* --- Save state · four states -------------------------------------------- */
+/* CSS foundation only. The four modifiers exist so the modules can adopt them
+   in a later step; nothing here tracks or infers state. The word always carries
+   the meaning — the dot and the tint only reinforce it. */
+.save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  /* Always occupies its space, so nothing reflows as the state changes. */
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+}
+.save-state__dot {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+.save-state__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+/* The tint identifies the state and the dot carries the hue; the WORDS stay in
+   primary/secondary ink so they are legible at every state. Putting the label
+   in --color-success or --color-danger over its own tinted background lands at
+   4.48:1 and 4.23:1 — under AA — which is the same trap the critical notice
+   title avoids. */
+.save-state--saved {
+  background: var(--color-success-bg);
+  color: var(--color-text-primary);
+}
+.save-state--saved .save-state__dot,
+.save-state--saved .save-state__icon {
+  color: var(--color-success);
+}
+.save-state--saving {
+  background: var(--color-bg-sunken);
+  color: var(--color-text-secondary);
+}
+.save-state--unsaved {
+  background: var(--color-warning-bg);
+  color: var(--color-text-primary);
+}
+.save-state--unsaved .save-state__dot,
+.save-state--unsaved .save-state__icon {
+  color: var(--color-warning);
+}
+.save-state--failed {
+  background: var(--color-danger-bg);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
+}
+.save-state--failed .save-state__dot,
+.save-state--failed .save-state__icon {
+  color: var(--color-danger);
+}
+/* The pulse is a keyframe animation, so the global prefers-reduced-motion net
+   in reset.css freezes it. "Saving…" still says what is happening. */
+.save-state--saving .save-state__dot {
+  animation: save-pulse 1.4s var(--ease-standard) infinite;
+}
+@keyframes save-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ==========================================================================
+   COARSE POINTER
+   --------------------------------------------------------------------------
+   Keyed on the pointer, never on width: a 1024px tablet and a 1024px laptop
+   are different devices, and a touchscreen laptop is a touch device at any
+   width. Fine-pointer sizing above is untouched.
+
+   The rule throughout is grow the HIT AREA, never the glyph — icons keep their
+   existing size and only gain padding around them. Hover-revealed controls
+   become permanently visible, because there is no hover on touch: that is the
+   half of the fix that matters most.
+   ========================================================================== */
+@media (pointer: coarse) {
+  /* Buttons — min-height only, so labels and padding keep their proportions. */
+  .btn {
+    min-height: var(--touch-target);
+  }
+  .btn--sm {
+    /* Stays visually small; the hit area comes from min-height with the label
+       vertically centred. */
+    min-height: var(--touch-target);
+  }
+
+  /* Icon buttons — square to the floor at every size, glyph unchanged. */
+  .icon-btn,
+  .icon-btn--sm,
+  .icon-btn--lg {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Primary navigation. Step 2 covered buttons, fields and overlay chrome but
+     not the sidebar, which left the nav items at 38px — the one control a touch
+     user reaches for most. The glyph and the label are unchanged; only the row
+     grows. The min-width matters in the icon rail, where the row loses its
+     label and would otherwise shrink to the icon. */
+  .nav__item {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Overlay chrome. */
+  .modal__close,
+  .toast__close {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .toast__action {
+    min-height: var(--touch-target);
+  }
+
+  /* Fields. 16px is the threshold below which iOS zooms the page on focus. */
+  .input,
+  .search__input {
+    min-height: var(--touch-target);
+    font-size: 1rem; /* 16px */
+  }
+  .input--textarea {
+    /* A textarea is already tall; only the type size matters here. */
+    min-height: 76px;
+  }
+  .search {
+    min-height: var(--touch-target);
+  }
+
+  /* Tabs and checkboxes. The checkbox BOX keeps its drawn size — the label row
+     is what grows, so the tick mark does not balloon. */
+  .tabs__tab {
+    min-height: var(--touch-target);
+  }
+  .checkbox {
+    min-height: var(--touch-target);
+    /* A checkbox with no visible label — the Pipeline's template toggles — is
+       only as wide as its 18px box. Widen the hit area, not the drawn box.
+       Labelled checkboxes are already wider, so this is a no-op for them. */
+    min-width: var(--touch-target);
+  }
+
+  /* Hover-revealed clusters become permanently visible. Keep :focus-within
+     working — it is what makes them keyboard-discoverable on every pointer. */
+  .project-card__actions,
+  .task-row__actions {
+    opacity: 1;
+  }
+}
+
+/* --- No results ----------------------------------------------------------- */
+/* A different thing from an empty state: the user has content, their filters
+   just do not match it. It names the query, names the active filters, and
+   offers exactly one way out. It never offers "New project" — the user is
+   searching, not creating. Defined here; no module adopts it in this step. */
+.empty-state--no-results .empty-state__title {
+  font-size: var(--font-size-h3);
+}
+.no-results__query {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.no-results__filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.no-results__filter {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+/* --- Filter segment ------------------------------------------------------- */
+/* Replaces a row of loose selects with one welded object, so a row of filters
+   reads as a single control rather than N floating ones — and an active filter
+   is visible without reading the select. Foundation only: no toolbar adopts it
+   in this step. */
+.filter-segment {
+  display: inline-flex;
+  align-items: stretch;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+/* 1px separators between children, drawn by the children themselves so the
+   container needs no extra nodes. */
+.filter-segment > * + * {
+  border-left: 1px solid var(--color-border);
+}
+.filter-segment .input,
+.filter-segment .filter-segment__item {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.filter-segment .input:focus-visible,
+.filter-segment .filter-segment__item:focus-visible {
+  /* Keep the ring inside the welded shell rather than tracing the whole row. */
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+/* A filter that is no longer at its default announces itself. */
+.filter-segment__item.is-active,
+.filter-segment .input.is-active {
+  background: var(--color-bg-sunken);
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-medium);
+}
+.filter-segment__dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }

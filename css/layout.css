@@ -53,12 +53,17 @@
   overflow-y: auto;
 }
 
-/* Centered content column used by module screens (UX-Spec §3.7). */
+/* Centered content column used by module screens (UX-Spec §3.7).
+
+   The horizontal padding is --gutter-page, the same token the header consumes,
+   which is what puts the breadcrumb, the page title and the page body on one
+   content axis. The vertical rhythm is independent of it and stays on the
+   spacing scale. */
 .app-shell__content {
   width: 100%;
   max-width: var(--content-max-width);
   margin-inline: auto;
-  padding: var(--space-8);
+  padding: var(--space-8) var(--gutter-page);
 }
 
 /* --------------------------------------------------------------------------
@@ -72,7 +77,10 @@
     grid-template-columns: var(--sidebar-width-rail) 1fr;
   }
 
+  /* Only the vertical rhythm steps down here — the horizontal gutter already
+     follows --gutter-page, which has its own responsive steps in variables.css
+     so the header cannot drift out of alignment with the content column. */
   .app-shell__content {
-    padding: var(--space-6);
+    padding-block: var(--space-6);
   }
 }

@@ -10,10 +10,17 @@
  *
  * Public API: StudioOS.components.Modal.create(options) → controller
  *   options: {
- *     title?, body?, footer?,           // string | Node | Node[]
+ *     title?, subtitle?, body?, footer?, footerHint?,  // string | Node | Node[]
  *     size='md', closeOnOverlay=true, closeOnEsc=true, showClose=true,
  *     keepMounted=false, onOpen?, onClose?
  *   }
+ *
+ *   `subtitle` adds one quiet line under the title — for stating a form's
+ *   contract ("Only a project name is required"). `footerHint` puts a hint on
+ *   the left of the footer, opposite the buttons — for surfacing a shortcut.
+ *   Both are optional and additive: omit them and the rendered markup is
+ *   exactly what it was before, so every existing caller is untouched. Neither
+ *   participates in the accessible name, which stays the title alone.
  *   controller: { el, open(), close(), setBody(content), destroy(), isOpen() }
  *
  * On close the overlay is detached from the DOM (and re-attached by the next
@@ -50,6 +57,16 @@
     let lastFocused = null;
 
     const titleEl = dom.el('h2', { class: 'modal__title', id: titleId, text: o.title || '' });
+    // Only wrap the title when there is a sub-line to sit beneath it, so the
+    // header's DOM is unchanged for every caller that passes no subtitle.
+    const headingEl = o.subtitle
+      ? dom.el('div', { class: 'modal__heading' }, [
+          titleEl,
+          dom.el('div', { class: 'modal__subtitle' }, [
+            o.subtitle.nodeType ? o.subtitle : document.createTextNode(String(o.subtitle)),
+          ]),
+        ])
+      : titleEl;
     const closeBtn = showClose
       ? dom.el('button', {
           class: 'modal__close icon-btn icon-btn--ghost',
@@ -60,12 +77,22 @@
         })
       : null;
 
-    const header = dom.el('header', { class: 'modal__header' }, [titleEl, closeBtn]);
+    const header = dom.el('header', { class: 'modal__header' }, [headingEl, closeBtn]);
     const body = dom.el('div', { class: 'modal__body' });
     fill(body, o.body);
     const footer = dom.el('footer', { class: 'modal__footer' });
-    fill(footer, o.footer);
-    if (!o.footer) footer.hidden = true;
+    if (o.footerHint) {
+      // With a hint present the footer splits: hint left, actions right. The
+      // action nodes and their order are untouched — they are simply grouped.
+      const hint = dom.el('div', { class: 'modal__hint' });
+      fill(hint, o.footerHint);
+      const actions = dom.el('div', { class: 'modal__actions' });
+      fill(actions, o.footer);
+      footer.append(hint, actions);
+    } else {
+      fill(footer, o.footer);
+    }
+    if (!o.footer && !o.footerHint) footer.hidden = true;
 
     const panel = dom.el(
       'div',

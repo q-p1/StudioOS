@@ -214,18 +214,27 @@
       }
     );
 
+    // The same two-group toolbar the Projects page uses: find on the left, act
+    // on the right, each group wrapping as a unit. Layout only — the same
+    // controls, the same handlers, the same `controls` references that the
+    // filter reset writes back to.
     return dom.el('div', { class: 'projects__toolbar' }, [
-      controls.search,
-      controls.scope,
-      controls.category,
-      controls.kind,
-      dom.el('div', { class: 'projects__toolbar-spacer' }),
-      C.Button.create({
-        label: 'New resource',
-        variant: 'primary',
-        icon: 'plus',
-        onClick: () => shared.openEditor(null, { onSaved: renderResults }),
-      }),
+      dom.el('div', { class: 'projects__toolbar-find' }, [
+        controls.search,
+        dom.el('div', { class: 'projects__filters' }, [
+          controls.scope,
+          controls.category,
+          controls.kind,
+        ]),
+      ]),
+      dom.el('div', { class: 'projects__toolbar-actions' }, [
+        C.Button.create({
+          label: 'New resource',
+          variant: 'primary',
+          icon: 'plus',
+          onClick: () => shared.openEditor(null, { onSaved: renderResults }),
+        }),
+      ]),
     ]);
   }
 
@@ -252,7 +261,10 @@
     resultsEl.append(
       dom.el(
         'div',
-        { class: 'prompt-grid' },
+        // The grid and the card body are shared with the Prompt Library. The
+        // extra class is a scoping hook only: it lets a resource-specific rule
+        // exist without any chance of it reaching a prompt card.
+        { class: 'prompt-grid resource-grid' },
         list.map((resource) => shared.buildCard(resource, { onChanged: renderResults }))
       )
     );

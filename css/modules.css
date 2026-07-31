@@ -31,26 +31,49 @@
 }
 
 /* --- Toolbar -------------------------------------------------------------- */
+/* Two groups on one line: find on the left, act on the right. Each group wraps
+   as a unit, so at no width does a filter end up marooned beside the primary
+   button. */
 .projects__toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+.projects__toolbar-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  flex: 1 1 420px;
+  min-width: 0;
+}
+.projects__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.projects__toolbar-actions {
+  display: flex;
+  align-items: center;
   gap: var(--space-3);
+  flex: 0 0 auto;
 }
 .projects__search {
   flex: 1 1 240px;
   min-width: 200px;
-  max-width: 380px;
+  max-width: 340px;
 }
 /* Compact, unlabelled selects that sit inline in the toolbar. */
 .projects__filter {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .projects__filter .input {
-  min-width: 132px;
-}
-.projects__toolbar-spacer {
-  flex: 1 1 auto;
+  min-width: 128px;
 }
 
 /* Segmented grid/list toggle. */
@@ -86,6 +109,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: var(--space-4);
+  /* Equal-height cards: the progress block and meta line up across a row
+     however long a project's name runs. */
+  align-items: stretch;
 }
 .projects__list {
   display: flex;
@@ -94,14 +120,17 @@
 }
 
 /* --- Project card (shared) ----------------------------------------------- */
+/* Card geometry follows the Step 3 shared card: --radius-lg and --space-card,
+   with the meta line pinned to the bottom so every card in a row ends level. */
 .project-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-card);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
   /* Clicking the card surface opens the project (a mouse convenience — the
      keyboard path is the title button); quick actions stop propagation. */
   cursor: pointer;
@@ -110,7 +139,10 @@
 }
 .project-card:hover {
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
+}
+.project-card .project-card__meta {
+  margin-top: auto;
 }
 /* Brief highlight so a newly created or edited card is easy to spot. */
 .project-card.is-flagged {
@@ -125,9 +157,17 @@
     background: var(--color-surface);
   }
 }
-/* Muted treatment for records that are no longer in play. */
+/* Muted treatment for records that are no longer in play — archived, completed
+   and cancelled. Quieter, never dimmer: the card recedes through its ground and
+   a flatter elevation, while every piece of text keeps its own colour and so
+   its own contrast. The Archived badge says which state it is in. */
 .project-card.is-inactive {
   background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+.project-card.is-inactive:hover {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 .project-card.is-inactive .project-card__title {
   color: var(--color-text-secondary);
@@ -142,9 +182,13 @@
 .project-card__heading {
   min-width: 0;
 }
+/* The name is the card's anchor: one step up from the body scale and the only
+   thing at full weight. Everything under it steps down. */
 .project-card__title {
-  font-size: var(--font-size-h3);
+  font-size: var(--font-size-h2);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-snug);
+  line-height: var(--line-height-h2);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
@@ -169,18 +213,23 @@
 .project-card__open:focus-visible {
   border-radius: var(--radius-sm);
 }
+/* Client and shoot type: the second line, deliberately quieter than the name. */
 .project-card__client {
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: var(--font-size-small);
   color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
 }
+/* Stage and status chips keep the Step 3 badge treatment untouched — nothing
+   here overrides their size, radius, tint or label colour. */
 .project-card__badges {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 
-/* Progress block */
+/* Progress block — the shared .progress component, with its own caption row. */
 .project-card__progress {
   display: flex;
   flex-direction: column;
@@ -188,18 +237,27 @@
 }
 .project-card__progress-label {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
+/* The count is the number that matters; "Progress" is just its name. */
+.project-card__progress-label span:last-child {
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+}
 
-/* Meta rows (shoot date, last updated) */
+/* Meta row (shoot date, last updated) — the quietest line on the card, set off
+   from the progress block by a hairline so the card reads in three bands. */
 .project-card__meta {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
@@ -268,9 +326,13 @@
 .project-card--list .project-card__progress-label span:first-child {
   display: none;
 }
+/* In a row the meta is a column, not a footer — no rule above it, no push. */
 .project-card--list .project-card__meta {
   flex: 0 0 auto;
   justify-content: flex-end;
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 .project-card--list .project-card__actions {
   flex: 0 0 auto;
@@ -426,12 +488,15 @@
 }
 
 /* Archive indicator */
+/* Alias of .notice--warning (the archived notice) and .notice--info (sample). */
 .workspace__notice {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
   color: var(--color-warning);
   font-size: var(--font-size-small);
@@ -573,9 +638,15 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* The name cell already declares min-width: 0 so its grid track can shrink, but
+   its children cannot break internally — at phone width "Inquiry" plus the
+   "current" pill wants 120px in a 98px track and the pill painted 10px into the
+   count column. Wrapping lets the pill drop to a second line instead, which
+   costs nothing at any width where the row already fits. */
 .stage-row__name {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--font-size-small);
@@ -666,6 +737,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
+  /* Clearance for the sticky action footer, so the last task row and the notes
+     field can always be scrolled out from under it. */
+  padding-bottom: var(--workflow-footer-space, 76px);
 }
 
 /* --- Stage track: read-only position indicator --------------------------- */
@@ -683,6 +757,19 @@
   list-style: none;
   padding: 0;
   margin: 0;
+  /* The colour the halo punches through. Defaults to the page ground and is
+     overridden by whatever panel the track actually sits on, so the ring reads
+     as a gap in the connector rather than a stripe of the wrong colour. */
+  --track-ground: var(--color-bg);
+  /* Every stage fill is a mid-tone: white numerals land between 2.2:1 and
+     4.0:1 on them and --color-ink flips with the theme while the stage colours
+     do not. This near-black is measured against all eight fills — the worst is
+     4.80:1 on Discovery and Follow-up — and is the only literal here for that
+     reason. The stage hue stays the fill; only the numeral changes. */
+  --stage-marker-ink: #101010;
+}
+.workflow__overview .stage-track {
+  --track-ground: var(--color-bg-subtle);
 }
 .stage-track__step {
   position: relative;
@@ -694,12 +781,14 @@
   gap: var(--space-2);
   text-align: center;
 }
-/* Connector lines run behind the markers, between adjacent steps. */
+/* Connector lines run behind the markers, between adjacent steps. Every marker
+   sits in the same 26px band (the small ones are inset by 2px), so one offset
+   keeps the line through the centre of all eight. */
 .stage-track__step::before,
 .stage-track__step::after {
   content: "";
   position: absolute;
-  top: 9px;
+  top: 12px;
   width: 50%;
   height: 2px;
   background: var(--color-border-strong);
@@ -714,10 +803,11 @@
 .stage-track__step:last-child::after {
   display: none;
 }
+/* Everything up to and including the approach to the current stage is done. */
 .stage-track__step.is-done::before,
 .stage-track__step.is-done::after,
 .stage-track__step.is-current::before {
-  background: var(--color-accent-solid);
+  background: var(--color-ink);
 }
 .stage-track__marker {
   position: relative;
@@ -725,8 +815,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
+  margin-block: 2px; /* centres the 22px markers in the 26px band */
   border-radius: var(--radius-full);
   background: var(--color-surface);
   border: 2px solid var(--color-border-strong);
@@ -736,30 +827,40 @@
   line-height: 1;
 }
 .stage-track__step.is-done .stage-track__marker {
-  background: var(--color-accent-solid);
-  border-color: var(--color-accent-solid);
-  color: var(--color-accent-text);
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-ink-text);
 }
-/* The current stage is the one place the stage's own colour appears. */
+/* The current stage is the one place the stage's own colour appears. It is the
+   largest marker, it carries a halo, and its name is beside it — so its
+   identity never rests on hue alone. */
 .stage-track__step.is-current .stage-track__marker {
+  width: 26px;
+  height: 26px;
+  margin-block: 0;
   border-color: transparent;
-  color: var(--color-accent-text);
+  background: var(--stage-color);
+  color: var(--stage-marker-ink);
+  font-size: 12px;
+  font-weight: var(--font-weight-bold);
+  box-shadow:
+    0 0 0 4px var(--track-ground),
+    0 0 0 5px var(--stage-color);
 }
-.stage-track__marker[data-stage-order="1"] { background: var(--color-stage-1); }
-.stage-track__marker[data-stage-order="2"] { background: var(--color-stage-2); }
-.stage-track__marker[data-stage-order="3"] { background: var(--color-stage-3); }
-.stage-track__marker[data-stage-order="4"] { background: var(--color-stage-4); }
-.stage-track__marker[data-stage-order="5"] { background: var(--color-stage-5); }
-.stage-track__marker[data-stage-order="6"] { background: var(--color-stage-6); }
-.stage-track__marker[data-stage-order="7"] { background: var(--color-stage-7); }
-.stage-track__marker[data-stage-order="8"] { background: var(--color-stage-8); }
+.stage-track__marker[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.stage-track__marker[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.stage-track__marker[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.stage-track__marker[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.stage-track__marker[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.stage-track__marker[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.stage-track__marker[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.stage-track__marker[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
 .stage-track__label {
   font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
   color: var(--color-text-tertiary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   max-width: 100%;
+  overflow-wrap: break-word;
 }
 .stage-track__step.is-current .stage-track__label {
   color: var(--color-text-primary);
@@ -787,16 +888,99 @@
 }
 
 /* --- Current stage card -------------------------------------------------- */
+/* Read left to right: what this is, which stage, what the stage is for — then
+   the same numbers the meter already carries. Nothing here is interactive. */
 .stage-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
+.stage-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-6);
+  flex-wrap: wrap;
+}
 .stage-card__identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.stage-card__eyebrow {
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+.stage-card__name {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+}
+/* The metrics rail. It wraps under the identity block rather than squeezing it,
+   so a long stage description never collides with the numbers. */
+.stage-card__metrics {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 0 1 210px;
+  min-width: 0;
+}
+.stage-card__numeral-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
   flex-wrap: wrap;
+}
+.stage-card__numeral {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--stage-color, var(--color-text-primary));
+}
+.stage-card__numeral[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.stage-card__numeral[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.stage-card__numeral[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.stage-card__numeral[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.stage-card__numeral[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.stage-card__numeral[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.stage-card__numeral[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.stage-card__numeral[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
+/* Compact done/total. Zero tasks reads "0/0" — never a finished-looking 100%. */
+.stage-card__count {
+  margin-left: auto;
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+}
+/* The mini meter: the shared 5px track, tinted with the current stage. */
+.workflow__progress--mini {
+  gap: var(--space-2);
+}
+.workflow__progress--mini .progress {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.workflow__progress--mini .progress__fill {
+  background: var(--stage-color, var(--color-accent-solid));
+}
+.workflow__progress--mini[data-stage-order="1"] { --stage-color: var(--color-stage-1); }
+.workflow__progress--mini[data-stage-order="2"] { --stage-color: var(--color-stage-2); }
+.workflow__progress--mini[data-stage-order="3"] { --stage-color: var(--color-stage-3); }
+.workflow__progress--mini[data-stage-order="4"] { --stage-color: var(--color-stage-4); }
+.workflow__progress--mini[data-stage-order="5"] { --stage-color: var(--color-stage-5); }
+.workflow__progress--mini[data-stage-order="6"] { --stage-color: var(--color-stage-6); }
+.workflow__progress--mini[data-stage-order="7"] { --stage-color: var(--color-stage-7); }
+.workflow__progress--mini[data-stage-order="8"] { --stage-color: var(--color-stage-8); }
+.workflow__progress--mini .workflow__progress-text {
+  flex: 1 1 100%;
 }
 .stage-card__dot {
   width: 9px;
@@ -825,6 +1009,29 @@
   font-size: var(--font-size-small);
   color: var(--color-text-secondary);
   max-width: var(--measure-body);
+  overflow-wrap: break-word; /* long supporting copy wraps rather than spills */
+}
+
+/* --- Workflow body: task column + supporting rail ------------------------ */
+/* DOM order is the reading order — main column first — so nothing is visually
+   reordered and focus can never disagree with the screen. */
+.workflow__columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 320px);
+  align-items: start;
+  gap: var(--space-6);
+}
+.workflow__main,
+.workflow__rail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+/* The contextual prompt and resource panels stack in the rail — two columns
+   inside 320px would leave neither readable. */
+.workflow__rail .workflow-context {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* --- Task checklist ------------------------------------------------------ */
@@ -832,30 +1039,58 @@
   display: flex;
   flex-direction: column;
 }
+/* Four regions: an 18px checkbox gutter, the flexible label, the due date, and
+   the metadata/action cluster. The checkbox keeps its own <label> element — it
+   is what names the control — and borrows the row's first two tracks through
+   subgrid, so the box and the text land on the real columns. */
 .task-row {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-2);
+  column-gap: 11px;
+  row-gap: var(--space-1);
+  padding: 8px 8px 8px 4px;
   border-radius: var(--radius-sm);
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
+/* Subtle rather than sunken: --color-warning on --color-bg-sunken lands at
+   4.40:1, so the hover tint is one step lighter and "Due today" stays above AA
+   in every row state. */
 .task-row:hover {
-  background: var(--color-bg-sunken);
+  background: var(--color-bg-subtle);
 }
 .task-row .checkbox {
-  flex: 1 1 auto;
+  grid-column: 1 / 3;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  gap: 0;
   min-width: 0;
-  align-items: flex-start;
+}
+.task-row .checkbox__box {
+  margin-top: 2px; /* optically centred on the label's first line */
 }
 .task-row .checkbox__label {
   overflow-wrap: anywhere;
 }
-/* A completed task recedes, but the checkbox remains the authoritative signal. */
+/* The badge belongs to the label, so it sits in the label column. */
+.task-row__badge {
+  grid-column: 2;
+  justify-self: start;
+}
+/* A completed task recedes, but stays readable — and the checkbox remains the
+   authoritative signal, so the styling is never the only thing that says it. */
 .task-row.is-done .checkbox__label {
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   text-decoration: line-through;
+}
+.task-row__end {
+  grid-column: 4;
+  grid-row: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }
 .task-row__meta {
   flex: 0 0 auto;
@@ -863,20 +1098,51 @@
   color: var(--color-text-tertiary);
   white-space: nowrap;
 }
-/* Optional per-task due date. Overdue is stated in the wording too, so the
-   colour is reinforcement rather than the only signal. */
+/* Optional per-task due date. Every state is stated in the wording — "Overdue ·
+   was due 3 Jul", "Due today", "Due tomorrow" — so the colour only reinforces
+   text that already carries the meaning. */
 .task-row__due {
-  flex: 0 0 auto;
+  grid-column: 3;
+  grid-row: 1;
   font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
+  color: var(--color-text-tertiary);
   white-space: nowrap;
 }
-.task-row__due.is-overdue {
-  color: var(--color-danger);
+/* Soon, but not late: warning ink on the row's own untinted ground. No tint,
+   no rail — those are reserved for a date that has actually passed. */
+.task-row__due[data-due="today"],
+.task-row__due[data-due="tomorrow"] {
+  color: var(--color-warning);
   font-weight: var(--font-weight-medium);
+}
+/* Overdue rows are tinted, so the WORDS go to primary ink and the danger hue
+   moves to the rail. --color-danger on --color-danger-bg is 4.23:1 — under AA,
+   the same trap the critical notice and the save states already avoid. */
+.task-row__due.is-overdue {
+  color: var(--color-text-primary);
+  font-weight: var(--font-weight-semibold);
 }
 .task-row__due[hidden] {
   display: none;
+}
+/* Only a genuinely overdue row is tinted and railed. Ticking the task flips
+   data-due in the same update that rewrites the wording, so both clear at once
+   — a completed task never keeps looking urgent. */
+.task-row[data-due="overdue"] {
+  background: var(--color-danger-bg);
+  padding-left: calc(4px + var(--rail-width));
+}
+.task-row[data-due="overdue"]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: var(--rail-width);
+  border-radius: var(--radius-full);
+  background: var(--color-danger);
+}
+.task-row[data-due="overdue"]:hover {
+  background: var(--color-danger-bg);
 }
 .task-row__actions {
   display: flex;
@@ -964,26 +1230,40 @@
   flex: 0 0 auto;
 }
 
-/* --- Auto-save indicator ------------------------------------------------- */
-.workflow__saved {
-  font-size: var(--font-size-caption);
-  color: var(--color-success);
+/* --- Stage notes and its save state -------------------------------------- */
+/* The indicator lives in the card head, where it holds its own space at every
+   state (the shared .save-state reserves a 26px line), so a save never nudges
+   the textarea. It is invisible until the editor has actually done something. */
+.workflow__save-state {
   opacity: 0;
-  transition: opacity var(--motion-base) var(--ease-standard);
+  transition: opacity var(--motion-fast) var(--ease-standard);
 }
-.workflow__saved.is-visible {
+.workflow__save-state.is-visible {
   opacity: 1;
+}
+.workflow__rail .input--textarea {
+  min-height: 128px;
 }
 
 /* --- Next action -------------------------------------------------------- */
+/* A normal element in source order that sticks to the bottom of the page
+   scroller. Not fixed, not portalled, not reordered — so it stays in the tab
+   order exactly where it reads. */
 .workflow__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-4);
-  padding-top: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  margin-inline: calc(var(--space-4) * -1);
+  background: var(--color-surface);
   border-top: 1px solid var(--color-border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-1);
 }
 .workflow__actions-left,
 .workflow__actions-right {
@@ -997,26 +1277,73 @@
 }
 .workflow__hint {
   font-size: var(--font-size-small);
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 @media (max-width: 1023px) {
-  /* Labels would be unreadable at eight-across, so only the current one shows. */
+  /* Every stage keeps its name. Eight labels do fit once they are allowed to
+     wrap onto a second line at the smaller step. */
   .stage-track__label {
-    display: none;
+    font-size: var(--font-size-eyebrow);
+    line-height: 1.25;
+    hyphens: auto;
   }
-  .stage-track__step.is-current .stage-track__label {
-    display: block;
-    position: absolute;
-    top: 26px;
-    white-space: nowrap;
-  }
-  .stage-track {
-    margin-bottom: var(--space-4);
+  .workflow__columns {
+    grid-template-columns: minmax(0, 1fr);
   }
   .workflow__actions-right {
     width: 100%;
     justify-content: space-between;
+  }
+  /* The footer wraps onto two rows here, so the clearance beneath it grows to
+     match — the last task row must always be scrollable out from under it. */
+  .workflow {
+    --workflow-footer-space: 124px;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Four across, two down. The order is still 1→8 reading left to right, top
+     to bottom, and the connectors stop at the end of each row instead of
+     pointing into empty space. */
+  .stage-track {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: var(--space-4);
+  }
+  .stage-track__step:nth-child(4)::after,
+  .stage-track__step:nth-child(5)::before {
+    display: none;
+  }
+  .task-row {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+  }
+  .task-row__due {
+    grid-column: 2;
+    grid-row: auto;
+  }
+  .task-row__end {
+    grid-column: 3;
+  }
+  /* Actions stack and fill the row. DOM order is unchanged — nothing is
+     visually reordered — so the tab order still matches the screen. */
+  .workflow__actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .workflow__actions-left,
+  .workflow__actions-right {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+  }
+  .workflow__actions .btn {
+    width: 100%;
+  }
+  /* Stacked full-width actions are taller again. */
+  .workflow {
+    --workflow-footer-space: 190px;
   }
 }
 
@@ -1209,6 +1536,8 @@
 }
 
 /* --- Prompt library ------------------------------------------------------ */
+/* The Prompt Library and the Resources library share this frame: a toolbar, a
+   result count, then a grid. Both pages read the same way as a result. */
 .library {
   display: flex;
   flex-direction: column;
@@ -1220,14 +1549,19 @@
   gap: var(--space-3);
 }
 
-/* Category chips */
+/* Category chips — the filter row under the toolbar. Finally styled to the
+   Step 3 control language (the chip foundation could not move then, because
+   .chip is defined here rather than in the component layer). */
 .chip-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
 }
 .chip {
-  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
@@ -1236,19 +1570,24 @@
   font-family: inherit;
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
+  white-space: nowrap;
   cursor: pointer;
   transition: background-color var(--motion-fast) var(--ease-standard),
     color var(--motion-fast) var(--ease-standard),
     border-color var(--motion-fast) var(--ease-standard);
 }
 .chip:hover {
-  background: var(--color-bg-sunken);
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border-strong);
   color: var(--color-text-primary);
 }
+/* Selected: filled tint, accent label, no border — so the row reads as one
+   set of options with one of them chosen, in greyscale as well as colour. */
 .chip.is-active {
   background: var(--color-accent-subtle);
   border-color: transparent;
   color: var(--color-accent);
+  font-weight: var(--font-weight-semibold);
 }
 
 /* A pressed toggle button (Favourites) */
@@ -1262,11 +1601,23 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: var(--space-4);
+  /* Equal-height cards, so the footers line up across a row whatever the
+     title and preview lengths do. */
+  align-items: stretch;
 }
+/* Four bands, top to bottom: what it is (badges), what it is called, what it
+   says, what you can do with it. */
 .prompt-card {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  box-shadow: var(--shadow-1);
+  transition: border-color var(--motion-fast) var(--ease-standard),
+    box-shadow var(--motion-fast) var(--ease-standard);
+}
+.prompt-card:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-2);
 }
 .prompt-card__head {
   display: flex;
@@ -1277,12 +1628,16 @@
 .prompt-card__meta {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-1);
   min-width: 0;
 }
+/* The name is the card's anchor — the only line at heading scale. */
 .prompt-card__title {
-  font-size: var(--font-size-h3);
+  font-size: var(--font-size-h2);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-snug);
+  line-height: var(--line-height-h2);
   color: var(--color-text-primary);
   overflow-wrap: anywhere;
 }
@@ -1297,13 +1652,26 @@
   line-height: var(--line-height-small);
   color: var(--color-text-secondary);
 }
+/* Pinned to the bottom behind a hairline, so the actions read as a band of
+   their own rather than as one more line of content. */
 .prompt-card__footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
   margin-top: auto;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
 }
+/* A resource card carries up to six controls, which is more than a phone-width
+   card can fit on one line — the cluster wraps under the primary rather than
+   pushing past the card's edge. */
+.prompt-card__actions {
+  flex-wrap: wrap;
+}
+/* Secondary until wanted: present and reachable, but quiet until the card is
+   hovered or something inside it takes focus. */
 .prompt-card__actions {
   display: flex;
   align-items: center;
@@ -1338,11 +1706,21 @@
    5. RESOURCES + PROJECT NOTES
    ========================================================================== */
 
-/* --- Resource card (extends the prompt card) ----------------------------- */
+/* --- Resource card (extends the prompt card) -----------------------------
+   Same four bands as a prompt card, with two lines of content instead of one:
+   the description says what the resource is for, the summary says what is
+   actually in it (item count, link, location, first line of the note). The
+   grid is scoped so a resource-only rule can never reach a prompt card. */
+.resource-grid .prompt-card__title {
+  /* Titles here are filenames and document names, so they break anywhere. */
+  overflow-wrap: anywhere;
+}
 .resource-card__description {
   font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   color: var(--color-text-secondary);
 }
+/* The quietest line on the card, and the one most likely to be a long URL. */
 .resource-card__summary {
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
@@ -1350,8 +1728,16 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Archived: quieter ground and a flatter elevation, exactly like an archived
+   project card. Every label keeps its own colour, so nothing becomes hard to
+   read — the Archived badge is what states the status. */
 .resource-card.is-archived {
   background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+.resource-card.is-archived:hover {
+  background: var(--color-surface);
+  box-shadow: var(--shadow-1);
 }
 .resource-card.is-archived .prompt-card__title {
   color: var(--color-text-secondary);
@@ -1501,6 +1887,33 @@
   color: var(--color-text-tertiary);
 }
 
+/* --- Library empty states ------------------------------------------------
+   A library with nothing to show gets a real panel rather than text floating
+   in the results area — the same treatment the first-run Dashboard uses, so
+   "nothing here" looks deliberate on every screen. Behaviour is untouched:
+   the same title, the same description, the same single action. */
+.library__results .empty-state {
+  max-width: 52ch;
+  margin-inline: auto;
+  padding: var(--space-10) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.library__results .empty-state__icon {
+  width: 48px;
+  height: 48px;
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+.library__results .empty-state__title {
+  font-size: var(--font-size-h1);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.library__results .empty-state__text {
+  font-size: var(--font-size-body);
+}
+
 /* --- Project notes ------------------------------------------------------- */
 .notes-panel {
   max-width: var(--measure-reading);
@@ -1541,41 +1954,125 @@
   border-radius: var(--radius-lg);
 }
 
+/* --- Hero ---------------------------------------------------------------- */
+/* Who this is for on the left, where the studio stands on the right. The card
+   is a readout — no controls — so it adds no second route into Projects. */
+.dash__hero {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-5) var(--space-8);
+}
+.dash__hero-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.dash__hero-eyebrow {
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
+  color: var(--color-text-tertiary);
+}
+.dash__hero-title {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-h1);
+  color: var(--color-text-primary);
+}
+.dash__hero-copy {
+  max-width: var(--measure-body);
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
+}
+.dash__summary {
+  display: flex;
+  align-items: stretch;
+  gap: var(--space-6);
+  flex: 0 1 auto;
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+}
+.dash__summary-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.dash__summary-item + .dash__summary-item {
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--color-border);
+}
+.dash__summary-value {
+  font-size: var(--font-size-h1);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: var(--letter-spacing-tight);
+  color: var(--color-text-primary);
+}
+/* Only a count that is actually above zero is worth colouring, and the label
+   beside it says what it is — the hue is never the only signal. */
+.dash__summary-value.is-alert {
+  color: var(--color-danger);
+}
+.dash__summary-label {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+
 /* --- Stat tiles ---------------------------------------------------------- */
 .dash__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-4);
+  align-items: stretch; /* equal heights however long a hint runs */
 }
+/* The number leads, the label names it, the hint explains it — three clear
+   steps down rather than two competing lines at body size. */
 .stat-tile {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
+  height: 100%;
   padding: var(--space-5);
   text-align: left;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
   cursor: pointer;
   transition: border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
 }
 .stat-tile:hover {
   border-color: var(--color-border-strong);
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-2);
 }
 .stat-tile__value {
   font-size: var(--font-size-display);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
   line-height: 1.1;
   color: var(--color-text-primary);
 }
 .stat-tile__label {
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-small);
   font-weight: var(--font-weight-medium);
-  color: var(--color-text-primary);
+  color: var(--color-text-secondary);
 }
 .stat-tile__hint {
+  margin-top: auto;
+  padding-top: var(--space-1);
   font-size: var(--font-size-caption);
   color: var(--color-text-tertiary);
 }
@@ -1718,11 +2215,22 @@
 .active-project-list__item + .active-project-list__item {
   border-top: 1px solid var(--color-border);
 }
+/* Six things in one row, in the order they matter: name (with its client and
+   type beneath), stage and status, progress, the dates, and the way in. The
+   name is the only thing at full weight and full size; everything else is
+   caption-scale and quieter. */
 .active-project-row {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) auto minmax(220px, auto) 18px;
+  /* Every track that can give, gives. The badge track is fit-content rather
+     than auto — an `auto` track never shrinks below its max-content, so three
+     chips would push the row wider than its cell instead of wrapping — and the
+     date column is an fr so a long "Delivery overdue … · 28 Jul 2026" wraps
+     instead of setting the row's width. The floors add up to less than the
+     narrowest desktop cell (629px at a 1024 viewport). */
+  grid-template-columns:
+    minmax(140px, 1.4fr) fit-content(220px) minmax(80px, 0.5fr) minmax(150px, 1fr) 18px;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-3) var(--space-4);
   width: 100%;
   min-height: 60px;
   padding: var(--space-3) var(--space-4);
@@ -1734,7 +2242,7 @@
   transition: background-color var(--motion-fast) var(--ease-standard);
 }
 .active-project-row:hover {
-  background: var(--color-bg-sunken);
+  background: var(--color-bg-subtle);
 }
 .active-project-row__identity {
   display: flex;
@@ -1747,27 +2255,109 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.active-project-row__client,
-.active-project-row__date {
-  font-size: var(--font-size-small);
-  color: var(--color-text-secondary);
-}
 .active-project-row__client {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.active-project-row__date {
+/* Three chips can share this cell (Sample, stage, status). It wraps rather than
+   shrinking: a badge cannot break internally, so a track narrower than one chip
+   would push it outside the row. */
+.active-project-row__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* Progress: a presentational meter plus its count. The row's accessible name
+   already states "N of M tasks", so nothing here is announced twice. */
+.active-project-row__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.active-project-row__meter {
+  display: block;
+  flex: 1 1 auto;
+  /* The count beside it carries the exact number, so the bar may go this narrow
+     rather than force the cell wider than its track. */
+  min-width: 28px;
+  height: 5px;
+  background: var(--color-bg-sunken);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.active-project-row__fill {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+.active-project-row__count {
+  flex: 0 0 auto;
+  font-size: var(--font-size-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.active-project-row__dates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
   text-align: right;
+}
+.active-project-row__date {
+  font-size: var(--font-size-small);
+  color: var(--color-text-secondary);
 }
 .active-project-row__date.is-overdue {
   color: var(--color-danger);
   font-weight: var(--font-weight-medium);
 }
+.active-project-row__updated {
+  font-size: var(--font-size-caption);
+  color: var(--color-text-tertiary);
+}
 .active-project-row__arrow {
   display: inline-flex;
   color: var(--color-text-tertiary);
 }
+/* --- Empty dashboard ----------------------------------------------------- */
+/* No projects at all. The one thing to do here is create the first project, so
+   the empty state gets the room and the emphasis, and Quick actions sits below
+   it as the quieter alternative. Wording is unchanged. */
+.dash--empty {
+  gap: var(--space-6);
+}
+.dash__first-run {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-10) var(--space-6);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.dash__first-run .empty-state {
+  max-width: 46ch;
+}
+.dash__first-run .empty-state__icon {
+  width: 52px;
+  height: 52px;
+  color: var(--color-accent);
+  background: var(--color-accent-subtle);
+}
+.dash__first-run .empty-state__title {
+  font-size: var(--font-size-h1);
+  letter-spacing: var(--letter-spacing-tight);
+}
+.dash__first-run .empty-state__text {
+  font-size: var(--font-size-body);
+}
+
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -1867,6 +2457,8 @@
 }
 
 /* --- Sections ------------------------------------------------------------ */
+/* Every section reads the same way: a titled head over a hairline, then a body
+   whose controls are all on one rhythm. */
 .settings-section {
   display: flex;
   flex-direction: column;
@@ -1884,40 +2476,53 @@
 .settings-section__title {
   font-size: var(--font-size-h2);
   font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-snug);
+  line-height: var(--line-height-h2);
   color: var(--color-text-primary);
 }
 .settings-section__description {
   max-width: var(--measure-body);
   font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   color: var(--color-text-secondary);
 }
 .settings-section__body {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  align-items: stretch;
 }
 .settings-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-4) var(--space-5);
+  align-items: start; /* fields align on their labels, not on their tallest help */
 }
+/* The action row sits on the section's left edge like every other control. */
 .settings-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
 }
 .settings-hint {
+  max-width: var(--measure-body);
   font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   color: var(--color-text-tertiary);
 }
+/* Alias of .notice--warning: tinted panel, a rail, and deliberately no full
+   border — the missing border is what ranks it below a critical notice. */
 .settings-warning {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   font-size: var(--font-size-small);
   color: var(--color-warning);
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
 }
 .settings-warning[hidden] {
@@ -1977,9 +2582,11 @@
   flex-direction: column;
   gap: var(--space-2);
 }
+/* The shared 5px progress geometry, so a gauge in Settings reads like a
+   gauge anywhere else in the app. */
 .meter__track {
   display: block;
-  height: 8px;
+  height: 5px;
   background: var(--color-bg-sunken);
   border-radius: var(--radius-full);
   overflow: hidden;
@@ -2317,27 +2924,37 @@
 .onboarding {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-6);
 }
+/* The opening sentence carries the welcome, so it is set a step above the
+   body text rather than reading as the first of many paragraphs. */
 .onboarding__lead {
-  font-size: var(--font-size-body);
+  max-width: var(--measure-body);
+  font-size: var(--font-size-h2);
+  line-height: var(--line-height-h2);
+  letter-spacing: var(--letter-spacing-snug);
   color: var(--color-text-primary);
 }
+/* Each block is a titled group, separated by a hairline so the panel reads as
+   two clear sections rather than one long column. */
 .onboarding__block {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
 }
 .onboarding__block-title {
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-eyebrow);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text-tertiary);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-eyebrow);
 }
 .onboarding__block-note,
 .onboarding__fact-text {
   font-size: var(--font-size-small);
+  line-height: var(--line-height-small);
   color: var(--color-text-secondary);
 }
 
@@ -2350,24 +2967,29 @@
   margin: 0;
   list-style: none;
 }
+/* Each stage is a numbered pill, and the numbers are the illustration: eight
+   of them in a row is what shows the shape of the pipeline before any of the
+   words are read. Same marker language as the workflow track. */
 .onboarding__stage {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-2);
-  background: var(--color-bg-sunken);
+  padding: 3px var(--space-3) 3px 3px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
 }
 .onboarding__stage-index {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-accent-text);
-  background: var(--color-accent-solid);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-ink-text);
+  background: var(--color-ink);
   border-radius: var(--radius-full);
 }
 .onboarding__stage-name {
@@ -2379,7 +3001,7 @@
 .onboarding__facts {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: 0;
   margin: 0;
   list-style: none;
@@ -2389,10 +3011,17 @@
   align-items: flex-start;
   gap: var(--space-3);
 }
+/* A tinted disc rather than a bare glyph — it gives each claim a mark to hang
+   on and keeps the three facts scanning as a set. */
 .onboarding__fact-icon {
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
-  margin-top: 2px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-subtle);
   color: var(--color-accent);
 }
 .onboarding__fact-body {
@@ -2404,14 +3033,17 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* Alias of .notice--warning. */
 .onboarding__warning {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  padding: 12px 15px;
   font-size: var(--font-size-small);
   color: var(--color-warning);
   background: var(--color-warning-bg);
+  border: 0;
+  border-left: var(--rail-width) solid var(--color-warning);
   border-radius: var(--radius-md);
 }
 
@@ -2432,19 +3064,24 @@
 }
 
 /* --- Dashboard sample notice -------------------------------------------- */
+/* Alias of .notice--info (see components.css). Both dashboard notices are
+   informational; what differs is their content, not their severity. The
+   sample-only variant used to be a filled panel — louder than a real warning,
+   which inverted the hierarchy. It now sits at the same quiet level. */
 .dash__notice {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-4);
-  background: var(--color-surface);
+  padding: 11px 14px;
+  background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-left: var(--rail-width) solid var(--color-accent);
+  border-radius: var(--radius-md);
 }
-/* Sample-only: the figures below are all examples, so this carries weight. */
 .dash__notice--sample {
-  background: var(--color-info-bg);
-  border-color: transparent;
+  background: var(--color-bg-subtle);
+  border-color: var(--color-border);
+  border-left-color: var(--color-accent);
 }
 .dash__notice-icon {
   display: inline-flex;
@@ -2474,8 +3111,11 @@
 /* --- Sample notice in a project workspace ------------------------------- */
 .workspace__notice--sample {
   gap: var(--space-3);
+  padding: 11px 14px;
   color: var(--color-info);
-  background: var(--color-info-bg);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  border-left: var(--rail-width) solid var(--color-accent);
 }
 .workspace__notice--sample > span:nth-child(2) {
   flex: 1 1 auto;
@@ -2535,9 +3175,17 @@
   .workflow-context {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* The progress meter is the first thing to go: its count survives inside the
+     row's accessible name, and the badges and dates matter more at this width. */
+  /* The badge track is floored at min-content so the chips stack inside it
+     instead of spilling once the row tightens. */
   .active-project-row {
-    grid-template-columns: minmax(160px, 1fr) auto minmax(190px, auto) 18px;
+    grid-template-columns:
+      minmax(140px, 1fr) fit-content(180px) minmax(140px, auto) 18px;
     gap: var(--space-3);
+  }
+  .active-project-row__progress {
+    display: none;
   }
   .settings {
     grid-template-columns: minmax(0, 1fr);
@@ -2557,20 +3205,62 @@
   .dash__stats {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* One column: the name gets the full width rather than competing with three
+     badges for it, and everything else stacks underneath in reading order. */
   .active-project-row {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
-  /* The badges share one cell, so the group — not the badge — is what aligns. */
   .active-project-row__badges {
-    justify-self: end;
-    justify-content: flex-end;
+    grid-column: 1 / -1;
+    justify-self: start;
+    justify-content: flex-start;
   }
-  .active-project-row__date {
+  .active-project-row__dates {
     grid-column: 1 / -1;
     text-align: left;
   }
   .active-project-row__arrow {
     display: none;
+  }
+  /* The hero summary becomes a full-width strip and its three figures share
+     the line, so no divider is squeezed against a wrapped label. */
+  .dash__hero {
+    gap: var(--space-4);
+  }
+  .dash__summary {
+    width: 100%;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .dash__summary-item + .dash__summary-item {
+    padding-left: var(--space-3);
+  }
+  .dash__summary-label {
+    white-space: normal;
+  }
+  .dash__first-run {
+    padding: var(--space-8) var(--space-4);
+  }
+  /* Toolbar groups both go full width, so the primary action never shares a
+     line with a half-width select. */
+  .projects__toolbar-find,
+  .projects__toolbar-actions {
+    flex: 1 1 100%;
+  }
+  .projects__toolbar-actions {
+    justify-content: space-between;
+  }
+  .projects__search {
+    max-width: none;
+    flex: 1 1 100%;
+  }
+  .projects__filter {
+    flex: 1 1 140px;
+  }
+  .projects__filter .input {
+    min-width: 0;
+    width: 100%;
   }
   /* Stack the notice so its actions are not squeezed against the text. */
   .dash__notice {
@@ -2581,5 +3271,79 @@
   }
   .workspace__notice--sample {
     flex-wrap: wrap;
+  }
+}
+
+/* ==========================================================================
+   11. COARSE POINTER — module controls
+   --------------------------------------------------------------------------
+   The component-layer block in components.css covers buttons, icon buttons,
+   fields, tabs and checkboxes. This covers the controls the feature screens
+   build themselves. Same rule: grow the hit area, never the glyph, and stop
+   hiding actions behind hover.
+   ========================================================================== */
+@media (pointer: coarse) {
+  /* Projects toolbar: the grid/list toggle sits inside a padded well, so both
+     the well and its buttons need the floor. */
+  .view-toggle .icon-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+
+  /* Hover-revealed action clusters become permanently visible. :focus-within
+     still applies, so keyboard discoverability is unchanged. */
+  .prompt-card__actions,
+  .template-row__actions,
+  .task-row__actions,
+  .project-card__actions {
+    opacity: 1;
+  }
+
+  /* Card and row targets that are themselves buttons. */
+  .stat-tile,
+  .attention-row,
+  .pipeline-row,
+  .active-project-row,
+  .quick-action,
+  .choice-row {
+    min-height: var(--touch-target);
+  }
+  .project-card__open {
+    min-height: 24px; /* text control: the card around it is already large */
+  }
+
+  /* Chips, segmented control and the settings rail. */
+  .chip,
+  .segmented__option,
+  .settings-rail__item {
+    min-height: var(--touch-target);
+  }
+
+  /* Workflow pipeline: the <summary> is the disclosure control. */
+  .stage-panel__summary {
+    min-height: var(--touch-target);
+  }
+
+  /* Command palette: the field and every result row. */
+  .palette__input {
+    min-height: var(--touch-target);
+    font-size: 1rem; /* 16px — prevents iOS zoom-on-focus */
+  }
+  .palette__row {
+    min-height: var(--touch-target);
+  }
+
+  /* Onboarding: the two exits are the only decisions on the panel. */
+  .onboarding .btn,
+  .modal__footer .btn {
+    min-height: var(--touch-target);
+  }
+
+  /* Task rows, including the due-date control, and their labels. */
+  .task-row {
+    min-height: var(--touch-target);
+  }
+  .template-row {
+    min-height: var(--touch-target);
   }
 }

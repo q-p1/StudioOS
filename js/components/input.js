@@ -26,7 +26,7 @@
 (function (StudioOS) {
   'use strict';
 
-  const { dom, utils } = StudioOS;
+  const { dom, icons, utils } = StudioOS;
   const C = StudioOS.components;
 
   /** Build the control element for the requested type. */
@@ -116,11 +116,26 @@
       children.push(dom.el('p', { class: 'field__help', id: helpId, text: o.helperText }));
     }
     // Error node always present (hidden) so it can be toggled at runtime.
-    const errorEl = dom.el('p', {
-      class: 'field__error',
-      id: errId,
-      attrs: { role: 'alert', hidden: 'hidden' },
-    });
+    // The glyph is decoration: it is aria-hidden, so the alert still announces
+    // exactly the message and nothing else. The message lives in its own span
+    // so setError can rewrite the words without destroying the icon.
+    const errorText = dom.el('span', { class: 'field__error-text' });
+    const errorEl = dom.el(
+      'p',
+      {
+        class: 'field__error',
+        id: errId,
+        attrs: { role: 'alert', hidden: 'hidden' },
+      },
+      [
+        dom.el('span', {
+          class: 'field__error-icon',
+          html: icons.get('warning', { size: 12 }),
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        errorText,
+      ]
+    );
     children.push(errorEl);
 
     const classes = ['field'];
@@ -133,11 +148,11 @@
       field.classList.toggle('is-error', hasError);
       control.setAttribute('aria-invalid', hasError ? 'true' : 'false');
       if (hasError) {
-        errorEl.textContent = message;
+        errorText.textContent = message;
         errorEl.hidden = false;
         control.setAttribute('aria-describedby', describedBy.concat(errId).join(' '));
       } else {
-        errorEl.textContent = '';
+        errorText.textContent = '';
         errorEl.hidden = true;
         if (describedBy.length) {
           control.setAttribute('aria-describedby', describedBy.join(' '));

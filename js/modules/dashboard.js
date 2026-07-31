@@ -183,7 +183,9 @@
       return a.days - b.days;
     });
 
-    return { rows: rows.slice(0, ATTENTION_LIMIT), total: rows.length };
+    // `all` is the same single pass, kept rather than discarded: the hero
+    // summary counts from it instead of walking the projects a second time.
+    return { rows: rows.slice(0, ATTENTION_LIMIT), total: rows.length, all: rows };
   }
 
   /**
@@ -287,6 +289,58 @@
   /* ======================================================================= */
   /* Blocks                                                                  */
   /* ======================================================================= */
+
+  /**
+   * The page's opening: who this is for on the left, where the studio stands on
+   * the right.
+   *
+   * Every figure here is read off work already done — `stats.active` from
+   * `computeStats`, and the other two counted from the attention rows
+   * `computeAttention` has already built and sorted. Nothing is queried again
+   * and no date is parsed twice. The card is a readout, not a control: the stat
+   * tiles below are the way into Projects, so this adds no second set of
+   * navigation targets.
+   *
+   * @param {Object} stats — from computeStats
+   * @param {{all:Array}} attention — from computeAttention
+   */
+  function buildHero(stats, attention) {
+    const all = attention.all || [];
+    const summary = [
+      { label: 'Active projects', value: stats.active },
+      { label: 'Due today', value: all.filter((row) => row.days === 0).length },
+      // Task rows are only ever pushed when a task is already overdue.
+      { label: 'Overdue tasks', value: all.filter((row) => row.kind === 'task').length },
+    ];
+
+    return dom.el('section', { class: 'dash__hero' }, [
+      dom.el('div', { class: 'dash__hero-intro' }, [
+        dom.el('p', { class: 'dash__hero-eyebrow', text: 'Dashboard' }),
+        dom.el('h2', { class: 'dash__hero-title', text: 'Welcome back' }),
+        dom.el('p', {
+          class: 'dash__hero-copy',
+          text:
+            'Here is where your studio stands right now — what is running, what is due, ' +
+            'and what has slipped.',
+        }),
+      ]),
+      dom.el(
+        'div',
+        { class: 'dash__summary' },
+        summary.map((entry) =>
+          dom.el('div', { class: 'dash__summary-item' }, [
+            dom.el('span', {
+              class:
+                'dash__summary-value' +
+                (entry.label === 'Overdue tasks' && entry.value > 0 ? ' is-alert' : ''),
+              text: String(entry.value),
+            }),
+            dom.el('span', { class: 'dash__summary-label', text: entry.label }),
+          ])
+        )
+      ),
+    ]);
+  }
 
   /**
    * Stat tiles. Each is a button that navigates to the Projects list — the
@@ -482,6 +536,11 @@
                   year: 'numeric',
                 })}`
               : 'No session or delivery date set';
+            // The shared derivation the project card already uses — one pass
+            // over this project's tasks, no second source of truth.
+            const progress = shared.progressOf(project, stages);
+            const progressText = `${progress.done} of ${progress.total} tasks`;
+            const updatedText = `Updated ${utils.formatAgo(project.updatedAt)}`;
 
             return dom.el(
               'li',
@@ -492,10 +551,12 @@
                   class: 'active-project-row',
                   type: 'button',
                   attrs: {
+                    // Everything the row shows, in the order it reads.
                     'aria-label':
                       `${project.title}, ${identity || 'no client details'}, ` +
                       `${shared.isSample(project) ? 'sample project, ' : ''}` +
-                      `${stage.name}, ${dateText}. Open project.`,
+                      `${stage.name}, ${progressText}, ${dateText}, ${updatedText}. ` +
+                      'Open project.',
                   },
                   on: {
                     click: () =>
@@ -513,21 +574,51 @@
                       text: identity || 'No client details',
                     }),
                   ]),
-                  // One grid cell holds both badges, so the row keeps its four
+                  // One grid cell holds every badge, so the row keeps its
                   // columns whether or not a Sample marker is present.
                   dom.el(
                     'span',
                     { class: 'active-project-row__badges' },
-                    [shared.sampleBadge(project), shared.stageBadge(project, stages)].filter(
-                      Boolean
-                    )
+                    [
+                      shared.sampleBadge(project),
+                      shared.stageBadge(project, stages),
+                      shared.statusBadge(project),
+                    ].filter(Boolean)
                   ),
-                  dom.el('span', {
-                    class:
-                      'active-project-row__date' +
-                      (next && next.label === 'Delivery overdue' ? ' is-overdue' : ''),
-                    text: dateText,
-                  }),
+                  // Presentational only: the accessible name above already
+                  // states the count, so this adds no second announcement.
+                  dom.el('span', { class: 'active-project-row__progress' }, [
+                    dom.el(
+                      'span',
+                      {
+                        class: 'active-project-row__meter',
+                        attrs: { 'aria-hidden': 'true' },
+                      },
+                      [
+                        dom.el('span', {
+                          class: 'active-project-row__fill',
+                          attrs: { style: `width:${progress.percent}%` },
+                        }),
+                      ]
+                    ),
+                    dom.el('span', {
+                      class: 'active-project-row__count',
+                      text: `${progress.done}/${progress.total}`,
+                      attrs: { 'aria-hidden': 'true' },
+                    }),
+                  ]),
+                  dom.el('span', { class: 'active-project-row__dates' }, [
+                    dom.el('span', {
+                      class:
+                        'active-project-row__date' +
+                        (next && next.label === 'Delivery overdue' ? ' is-overdue' : ''),
+                      text: dateText,
+                    }),
+                    dom.el('span', {
+                      class: 'active-project-row__updated',
+                      text: updatedText,
+                    }),
+                  ]),
                   dom.el('span', {
                     class: 'active-project-row__arrow',
                     html: icons.get('arrowRight', { size: 16 }),
@@ -756,7 +847,12 @@
     dom.clear(container);
 
     if (!projects.length) {
-      container.append(dom.el('div', { class: 'dash' }, [buildFirstRun(), buildQuickActions()]));
+      container.append(
+        dom.el('div', { class: 'dash dash--empty' }, [
+          dom.el('div', { class: 'dash__first-run' }, [buildFirstRun()]),
+          buildQuickActions(),
+        ])
+      );
       return;
     }
 
@@ -773,6 +869,7 @@
         'div',
         { class: 'dash' },
         [
+          buildHero(stats, attention),
           buildSampleNotice(split),
           buildStats(stats),
           dom.el('div', { class: 'dash__columns' }, [
