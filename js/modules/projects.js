@@ -335,20 +335,30 @@
       renderResults();
     });
 
+    // Two groups rather than one long flex line: the finding controls wrap
+    // together and the actions stay together on the right, so a narrow viewport
+    // never strands "New project" on a line of its own between two selects.
+    // Grouping is layout only — the same controls, the same handlers, the same
+    // `controls` references the filter reset writes back to.
     return dom.el('div', { class: 'projects__toolbar' }, [
-      controls.search,
-      controls.scope,
-      controls.stage,
-      controls.type,
-      controls.sort,
-      dom.el('div', { class: 'projects__toolbar-spacer' }),
-      buildViewToggle(),
-      C.Button.create({
-        label: 'New project',
-        variant: 'primary',
-        icon: 'plus',
-        onClick: () => shared.openForm(null, { onSaved: onProjectCreated }),
-      }),
+      dom.el('div', { class: 'projects__toolbar-find' }, [
+        controls.search,
+        dom.el('div', { class: 'projects__filters' }, [
+          controls.scope,
+          controls.stage,
+          controls.type,
+          controls.sort,
+        ]),
+      ]),
+      dom.el('div', { class: 'projects__toolbar-actions' }, [
+        buildViewToggle(),
+        C.Button.create({
+          label: 'New project',
+          variant: 'primary',
+          icon: 'plus',
+          onClick: () => shared.openForm(null, { onSaved: onProjectCreated }),
+        }),
+      ]),
     ]);
   }
 
