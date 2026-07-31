@@ -638,9 +638,15 @@
   align-items: center;
   gap: var(--space-3);
 }
+/* The name cell already declares min-width: 0 so its grid track can shrink, but
+   its children cannot break internally — at phone width "Inquiry" plus the
+   "current" pill wants 120px in a 98px track and the pill painted 10px into the
+   count column. Wrapping lets the pill drop to a second line instead, which
+   costs nothing at any width where the row already fits. */
 .stage-row__name {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: var(--space-2);
   min-width: 0;
   font-size: var(--font-size-small);
