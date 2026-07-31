@@ -3318,6 +3318,11 @@
   .settings-rail__item {
     min-height: var(--touch-target);
   }
+  /* A short label ("All") left the chip under 44px wide even though its height
+     already met the floor, so the target failed in one axis only. */
+  .chip {
+    min-width: var(--touch-target);
+  }
 
   /* Workflow pipeline: the <summary> is the disclosure control. */
   .stage-panel__summary {
@@ -3343,7 +3348,23 @@
   .task-row {
     min-height: var(--touch-target);
   }
+  /* The four row actions take the 44px floor here, growing the cluster from
+     116px to 188px. The cluster does not shrink and the checkbox holds 44px, so
+     on a narrow screen the label — which may shrink to nothing — absorbed the
+     whole deficit, collapsed to zero width and wrapped one character per line.
+     Letting the row wrap drops the cluster to a second line instead; the label
+     keeps a readable measure and the row stays a single line wherever it fits,
+     so wider touch screens are unchanged. */
   .template-row {
     min-height: var(--touch-target);
+    flex-wrap: wrap;
+  }
+  /* Basis 0 so the label asks for its minimum rather than its full text width:
+     it then shares the first line with the checkbox and grows into whatever is
+     left, instead of demanding a line of its own and making the row three
+     lines tall. */
+  .template-row__label {
+    flex-basis: 0;
+    min-width: 12ch;
   }
 }
