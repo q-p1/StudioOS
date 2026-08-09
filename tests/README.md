@@ -68,7 +68,7 @@ All optional.
 
 | Variable | Effect |
 |---|---|
-| `TEST_BROWSER` | Which engine the **tracked suites** run on: `chromium` (default), `firefox`, `webkit`. |
+| `TEST_BROWSER` | Which engine the **tracked suites** run on: `chromium` (default), `firefox`, `webkit`. All five honour it. |
 | `BROWSER` | Which engine `cross-browser-smoke.test.js` runs on, if no argument is given. |
 | `PLAYWRIGHT_MODULE` | Path to the Playwright module, when it is not on the default resolution path. |
 | `PLAYWRIGHT_BROWSERS_PATH` | Directory holding `chromium-<build>/`, `firefox-<build>/`, `webkit-<build>/`. Defaults to `/opt/pw-browsers`. |
@@ -112,7 +112,9 @@ BROWSER=webkit node tests/cross-browser-smoke.test.js
 | `2` | **SKIPPED.** The required browser or Playwright could not be found or launched. Never treat this as a pass. |
 
 `run-release-audit.js` reports `0` only when every suite passed, `1` if any
-failed, and `2` only when *all* suites skipped.
+failed, and `2` if **any** suite skipped. A partially skipped audit is not a
+green audit — exiting `0` there would let a run in which most assertions never
+executed read as success to anything checking the exit code.
 
 ---
 

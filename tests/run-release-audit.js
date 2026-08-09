@@ -8,10 +8,13 @@
  * EXIT CODES
  *   0  every suite passed
  *   1  at least one suite failed
- *   2  every suite skipped — required tooling (Playwright / Chromium) is
- *      unavailable. Distinct from 0 on purpose: a missing browser is never
- *      reported as a pass. A mix of skips and passes still exits 0, and any
- *      real failure always wins.
+ *   2  at least one suite skipped and none failed — required tooling
+ *      (Playwright, or the requested browser) was unavailable.
+ *
+ *   A real failure always wins over a skip. Otherwise ANY skip exits 2, not
+ *   just an all-skipped run: a partially skipped audit is not a green audit,
+ *   and exiting 0 there let a run where most assertions never executed read as
+ *   success to anything checking the exit code.
  */
 'use strict';
 
@@ -59,8 +62,12 @@ console.log(`  suites: ${results.length}   failed: ${failed}   skipped: ${skippe
 console.log('='.repeat(68));
 
 if (failed > 0) process.exit(1);
-if (skipped === results.length) {
-  console.log('Every suite was skipped — this is NOT a pass.');
+if (skipped > 0) {
+  console.log(
+    skipped === results.length
+      ? 'Every suite was skipped — this is NOT a pass.'
+      : `${skipped} of ${results.length} suites were skipped — this is NOT a pass.`
+  );
   process.exit(EXIT_SKIPPED);
 }
 process.exit(0);

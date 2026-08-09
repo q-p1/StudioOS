@@ -71,6 +71,9 @@ full on each engine via `TEST_BROWSER=<engine> node tests/run-release-audit.js`.
 | `responsive-390.test.js` | 14 | PASS | PASS | PASS |
 | **Total** | **113** | **113/113** | **113/113** | **113/113** |
 
+All five suites honour `TEST_BROWSER`, so each column above is a genuine
+per-engine run of all 113 assertions.
+
 Plus `tests/cross-browser-smoke.test.js`: **41/41 on each engine** (29 before the
 touch-layout coverage added in `6f0e1e4`).
 

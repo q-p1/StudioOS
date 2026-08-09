@@ -20,64 +20,34 @@
  * RUN
  *   node tests/responsive-390.test.js
  *
+ *   TEST_BROWSER=firefox node tests/responsive-390.test.js
+ *
  * EXIT CODES
  *   0  all assertions passed
  *   1  an assertion failed (a real regression)
- *   2  skipped — Playwright or a Chromium build was not found in this
+ *   2  skipped — Playwright or a browser build was not found in this
  *      environment. Deliberately distinct from success so a skip is never
  *      mistaken for a pass.
  *
- * ENVIRONMENT OVERRIDES (both optional)
- *   PLAYWRIGHT_MODULE   path to the playwright module
- *   CHROMIUM_EXECUTABLE path to a Chromium binary
+ * ENGINE
+ *   Chromium unless TEST_BROWSER names another engine, via the shared
+ *   helpers.launch(). This file used to resolve its own Chromium and ignore
+ *   TEST_BROWSER, so a per-engine run of the release audit silently executed
+ *   these 14 assertions on Chromium whatever engine was asked for — which made
+ *   the audit's per-engine totals overstated by exactly that many. Use the
+ *   shared launcher; do not reintroduce a private one.
+ *
+ * ENVIRONMENT OVERRIDES
+ *   See tests/helpers.js — PLAYWRIGHT_MODULE, PLAYWRIGHT_BROWSERS_PATH and the
+ *   per-engine <ENGINE>_EXECUTABLE pins all apply here too.
  */
 'use strict';
 
 const path = require('path');
-const fs = require('fs');
+const { launch } = require('./helpers');
 
 const APP = `file://${path.resolve(__dirname, '..', 'index.html')}`;
 const VIEWPORT = { width: 390, height: 844 };
-
-/* ------------------------------------------------------------------------- */
-/* Environment resolution                                                     */
-/* ------------------------------------------------------------------------- */
-
-function resolvePlaywright() {
-  const candidates = [
-    process.env.PLAYWRIGHT_MODULE,
-    'playwright',
-    '/opt/node22/lib/node_modules/playwright',
-    '/usr/lib/node_modules/playwright',
-    '/usr/local/lib/node_modules/playwright',
-  ].filter(Boolean);
-  for (const candidate of candidates) {
-    try {
-      return require(candidate);
-    } catch (error) {
-      /* try the next one */
-    }
-  }
-  return null;
-}
-
-/** Playwright finds its own browser unless this environment pins one. */
-function resolveChromium() {
-  if (process.env.CHROMIUM_EXECUTABLE) return process.env.CHROMIUM_EXECUTABLE;
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  try {
-    const build = fs
-      .readdirSync(root)
-      .filter((name) => /^chromium-\d+$/.test(name))
-      .sort()
-      .pop();
-    if (!build) return null;
-    const bin = path.join(root, build, 'chrome-linux', 'chrome');
-    return fs.existsSync(bin) ? bin : null;
-  } catch (error) {
-    return null;
-  }
-}
 
 /* ------------------------------------------------------------------------- */
 /* Assertions, measured in the page                                           */
@@ -117,14 +87,6 @@ const MEASURE = () => {
 };
 
 (async () => {
-  const playwright = resolvePlaywright();
-  if (!playwright) {
-    console.log('SKIPPED — Playwright is not available in this environment.');
-    console.log('         Install it, or set PLAYWRIGHT_MODULE, then re-run.');
-    process.exit(2);
-  }
-  const executablePath = resolveChromium();
-
   let pass = 0;
   let fail = 0;
   const failures = [];
@@ -139,15 +101,14 @@ const MEASURE = () => {
     }
   };
 
-  let browser;
-  try {
-    browser = await playwright.chromium.launch(executablePath ? { executablePath } : {});
-  } catch (error) {
-    console.log('SKIPPED — no Chromium build could be launched: ' + String(error).split('\n')[0]);
-    process.exit(2);
-  }
+  // Resolves the engine, honours TEST_BROWSER, and exits 2 by itself if the
+  // requested browser cannot be launched.
+  const browser = await launch();
 
-  console.log(`Stage rows at ${VIEWPORT.width}px — ${APP}`);
+  console.log(
+    `Stage rows at ${VIEWPORT.width}px — ` +
+      `${(process.env.TEST_BROWSER || 'chromium').toLowerCase()} — ${APP}`
+  );
 
   for (const theme of ['light', 'dark']) {
     const context = await browser.newContext({ viewport: VIEWPORT, colorScheme: theme });

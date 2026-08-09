@@ -81,6 +81,9 @@ dark, with both fine and coarse pointers: 288 of 288 route-checks pass.
 | Accessibility | 49 | PASS | PASS | PASS |
 | Responsive at 390 px | 14 | PASS | PASS | PASS |
 | **Tracked total** | **113** | **113/113** | **113/113** | **113/113** |
+
+Every suite is engine-selectable, so each column is a full run of all 113
+assertions on that engine — not a Chromium run with the engine name attached.
 | Cross-browser smoke | 41 | 41/41 | 41/41 | 41/41 |
 
 Also measured: 288/288 responsive route-checks across viewport × theme × pointer
